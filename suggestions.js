@@ -33,10 +33,16 @@
     return installId;
   }
 
-  function openSuggestionForm() {
+  function openSuggestionForm(options = {}) {
     if (!overlay) return;
+    if (options.category && category) {
+      category.value = options.category;
+    }
     overlay.classList.add("show");
     overlay.setAttribute("aria-hidden", "false");
+    document.dispatchEvent(new CustomEvent("neonChaosSuggestionOverlayChange", {
+      detail: { open: true }
+    }));
     message && message.focus();
   }
 
@@ -44,6 +50,9 @@
     if (!overlay) return;
     overlay.classList.remove("show");
     overlay.setAttribute("aria-hidden", "true");
+    document.dispatchEvent(new CustomEvent("neonChaosSuggestionOverlayChange", {
+      detail: { open: false }
+    }));
     document.getElementById("suggestion-open-btn")?.focus();
   }
 
@@ -92,13 +101,16 @@
     setStatus("");
 
     try {
+      const isAdminContact = category.value === "admin_contact";
       const response = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify({
+          type: isAdminContact ? "admin_message" : "suggestion",
           category: category.value,
           message: suggestion,
-          installId: getInstallId()
+          installId: getInstallId(),
+          page: window.location.pathname || ""
         })
       });
       if (!response.ok) {
@@ -112,20 +124,34 @@
           : "The suggestion could not be submitted.");
       }
 
+      const wasAdminContact = isAdminContact;
       localStorage.setItem(LAST_SUBMISSION_KEY, String(Date.now()));
       form.reset();
       updateCharacterCount();
-      setStatus("Thanks! Your suggestion has been sent.", "success");
+      setStatus(
+        wasAdminContact
+          ? "Thanks! Your message has been sent to the owner/admin."
+          : "Thanks! Your suggestion has been sent.",
+        "success"
+      );
     } catch (error) {
       console.error("Suggestion submission failed:", error);
-      setStatus("Couldn’t send your suggestion. Check your connection and try again.", "error");
+      const wasAdminContact = category?.value === "admin_contact";
+      setStatus(
+        wasAdminContact
+          ? "Couldn’t send your message to the owner/admin. Check your connection and try again."
+          : "Couldn’t send your suggestion. Check your connection and try again.",
+        "error"
+      );
     } finally {
       submitButton.disabled = false;
-      submitButton.textContent = "Send Suggestion";
+      submitButton.textContent = "Send Message";
     }
   }
 
-  document.getElementById("suggestion-open-btn")?.addEventListener("click", openSuggestionForm);
+  document.getElementById("suggestion-open-btn")?.addEventListener("click", () => openSuggestionForm());
+  window.openSuggestionForm = openSuggestionForm;
+  window.closeSuggestionForm = closeSuggestionForm;
   document.getElementById("suggestion-close-btn")?.addEventListener("click", closeSuggestionForm);
   overlay?.addEventListener("click", event => {
     if (event.target === overlay) closeSuggestionForm();

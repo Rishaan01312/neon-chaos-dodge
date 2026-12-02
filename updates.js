@@ -4,7 +4,30 @@
   const SEEN_UPDATE_KEY = "neonChaosSeenUpdate";
   const updates = [
     {
-      id: "progress-transfer-update-2026-11-03",
+      id: "boss-worlds-campaign-balance-update-2026-12-03",
+      date: "3 December 2026",
+      time: "6:30 pm NZDT",
+      title: "Worlds, Bosses, Customisation and Balance Update",
+      changes: [
+        "Added boss battles with new attacks, rewards, tougher repeat fights, and clearer victory breaks.",
+        "Added a world map and campaign with Neon City, Circuit Foundry, and Glitch Zone, including world-specific backgrounds and mechanics.",
+        "Glitch Zone now includes a multi-phase final boss, while campaign progress and unlocked worlds save automatically.",
+        "Updated boss controls and the in-game information screen for the new worlds and campaign.",
+        "New players now begin with 50 coins and 20 gems; existing players keep their saved balances.",
+        "Added an admin messaging option in moderation: send in-game messages to players with a reply box, and player replies are recorded for review.",
+        "Increased mythical skin roll chances to 3% (Void), 2% (Celestial), and 1% (Phantom).",
+        "Void skin ability now shows an active countdown and prevents obstacles from spawning for 3 seconds after activation.",
+        "Moved the Skin/Trail shop into a popup with Skins, Trails, and Rolls tabs, and added a Loadout card on the home screen with an Open Shop button.",
+        "Added up to five custom-skin slots with colour, emblem, and accessory editing.",
+        "Added a global deaths leaderboard that refreshes automatically every 30 seconds.",
+        "Added high-contrast colours and customizable keyboard bindings for movement, boss fire, and abilities.",
+        "Bosses now appear at 500, 1,000, 2,000, and 3,000 points; after that, the gaps between bosses grow by 500 points each time.",
+        "Spread out speed-level increases at higher scores so difficulty ramps up more gradually.",
+        "Reduced how quickly obstacles speed up and how quickly they spawn as the run progresses."
+      ]
+    },
+    {
+      id: "progress-transfer-update-2026-11-06",
       date: "6 November 2026",
       time: "8:54 am NZDT",
       title: "Progress Transfer Update",

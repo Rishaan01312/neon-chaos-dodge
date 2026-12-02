@@ -9,6 +9,8 @@ function getSafe(id) {
   };
 }
 const gameContainer = document.getElementById("game-container");
+const playerCustomLayer = document.getElementById("player-custom-layer");
+const gameWorld = document.getElementById("game-world");
 const player = document.getElementById("player");
 const playerWrap = document.getElementById("player-wrap");
 const scoreEl = document.getElementById("score");
@@ -52,7 +54,14 @@ const tripleIndicator = getSafe("triple-indicator");
 const tripleTimer = getSafe("triple-timer");
 const homeScreen = document.getElementById("home-screen");
 const startGameBtn = document.getElementById("start-game-btn");
+const worldSelectBtn = document.getElementById("world-select-btn");
+const worldSelectIcon = document.getElementById("world-select-icon");
+const worldSelectName = document.getElementById("world-select-name");
+const worldSelectOverlay = document.getElementById("world-select-overlay");
+const worldMapList = document.getElementById("world-map-list");
+const closeWorldSelectBtn = document.getElementById("close-world-select-btn");
 const mobileAbilityBtn = document.getElementById("mobile-ability-btn");
+const mobileFireBtn = document.getElementById("mobile-fire-btn");
 const homeBestScore = document.getElementById("home-best-score");
 const homeCoins = document.getElementById("home-coins");
 const homeGems = document.getElementById("home-gems");
@@ -62,6 +71,18 @@ const fullscreenBtn = document.getElementById("fullscreen-btn");
 const pauseBtn = document.getElementById("pause-btn");
 const homeBtn = document.getElementById("home-btn");
 const pauseOverlay = document.getElementById("pause-overlay") || {classList: {add: () => {},remove: () => {}}};
+const bossHud = document.getElementById("boss-hud");
+const bossHealthTrack = document.getElementById("boss-health-track");
+const bossHealthFill = document.getElementById("boss-health-fill");
+const bossHealthText = document.getElementById("boss-health-text");
+const bossNameEl = document.getElementById("boss-name");
+const bossEntity = document.getElementById("boss-entity");
+const bossWarning = document.getElementById("boss-warning");
+const bossWarningTitle = document.getElementById("boss-warning-title");
+const bossWarningMessage = document.getElementById("boss-warning-message");
+const bossAttackWarning = document.getElementById("boss-attack-warning");
+const bossVictoryBanner = document.getElementById("boss-victory");
+const bossVictoryTitle = document.getElementById("boss-victory-title");
 const gameAchievementsBtn = document.getElementById("game-achievements-btn");
 const sidebarAchievementsBtn = document.getElementById("achievements-btn");
 const gameplayAchievementsBtn = document.getElementById("gameplay-achievements-btn");
@@ -76,9 +97,10 @@ const musicVolumeSlider = document.getElementById("music-volume");
 const sfxVolumeSlider = document.getElementById("sfx-volume");
 const graphicsModeSelect = document.getElementById("graphics-mode");
 const reducedEffectsToggle = document.getElementById("reduced-effects");
-const themeMenu = document.getElementById("theme-menu");
-const themeBtn = document.getElementById("theme-btn");
-const closeThemeMenu = document.getElementById("close-theme-menu");
+const highContrastToggle = document.getElementById("high-contrast");
+const controlBindingButtons = document.querySelectorAll("[data-control-binding]");
+const controlBindingStatus = document.getElementById("control-binding-status");
+const resetControlBindingsBtn = document.getElementById("reset-control-bindings-btn");
 const prestigeOverlay = document.getElementById("prestige-overlay");
 const prestigeConfirmBtn = document.getElementById("prestige-confirm-btn");
 const prestigeCloseBtn = document.getElementById("prestige-close-btn");
@@ -110,19 +132,142 @@ function saveSetting(key, value) {
   }
 }
 
+const CONTROL_BINDINGS_KEY = "neonChaosControlBindings";
+const DEFAULT_CONTROL_BINDINGS = {
+  left: "KeyA",
+  right: "KeyD",
+  fire: "KeyQ",
+  ability: "Space",
+};
+const CONTROL_ACTIONS = Object.keys(DEFAULT_CONTROL_BINDINGS);
+
+function isBindableControlCode(code) {
+  return code === "Space" ||
+    /^(Key[A-Z]|Digit[0-9]|Arrow(Left|Right|Up|Down)|Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal))$/.test(code);
+}
+
+function loadControlBindings() {
+  const savedBindings = getSavedSetting(CONTROL_BINDINGS_KEY, "");
+  if (!savedBindings) return { ...DEFAULT_CONTROL_BINDINGS };
+
+  let parsed;
+  try {
+    parsed = JSON.parse(savedBindings);
+  } catch (error) {
+    console.warn("Could not read saved keyboard controls:", error);
+    return { ...DEFAULT_CONTROL_BINDINGS };
+  }
+  if (!parsed || typeof parsed !== "object") {
+    console.warn("Saved keyboard controls were invalid; using the defaults.");
+    return { ...DEFAULT_CONTROL_BINDINGS };
+  }
+
+  const codes = CONTROL_ACTIONS.map((action) => parsed[action]);
+  if (
+    codes.every(isBindableControlCode) &&
+    new Set(codes).size === CONTROL_ACTIONS.length
+  ) {
+    return Object.fromEntries(CONTROL_ACTIONS.map((action) => [action, parsed[action]]));
+  }
+
+  console.warn("Saved keyboard controls were invalid; using the defaults.");
+  return { ...DEFAULT_CONTROL_BINDINGS };
+}
+
+function getControlActionForCode(code) {
+  const assignedAction = CONTROL_ACTIONS.find((action) => controlBindings[action] === code);
+  if (assignedAction) return assignedAction;
+  if (code === "ArrowLeft") return "left";
+  if (code === "ArrowRight") return "right";
+  return null;
+}
+
+function formatControlCode(code) {
+  if (code === "Space") return "Space";
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  if (code.startsWith("Arrow")) return code.slice(5);
+  if (code.startsWith("Numpad")) return `Num ${code.slice(6)}`;
+  return code;
+}
+
+let controlBindings = loadControlBindings();
+let pendingControlBinding = null;
+
+function updateControlBindingButtons() {
+  controlBindingButtons.forEach((button) => {
+    const action = button.dataset.controlBinding;
+    button.textContent = pendingControlBinding === action
+      ? "Press a key..."
+      : formatControlCode(controlBindings[action]);
+    button.setAttribute("aria-label", `${action} control: ${button.textContent}`);
+    button.classList.toggle("is-listening", pendingControlBinding === action);
+  });
+}
+
+function cancelControlBinding(message = "") {
+  pendingControlBinding = null;
+  updateControlBindingButtons();
+  if (controlBindingStatus) controlBindingStatus.textContent = message;
+}
+
 function getSavedVolume(key, fallback) {
   const value = Number(getSavedSetting(key, fallback));
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
 }
+
+const WORLDS = [
+  {
+    id: "neon-city",
+    title: "Neon City",
+    icon: "🌆",
+    mechanic: "Follow coin trails through the city.",
+    guardian: "CITY GUARDIAN",
+    bossIcon: "👾",
+  },
+  {
+    id: "circuit-foundry",
+    title: "Circuit Foundry",
+    icon: "🏭",
+    mechanic: "Conveyor orbs drift sideways as they fall.",
+    guardian: "FORGE TITAN",
+    bossIcon: "🤖",
+  },
+  {
+    id: "glitch-zone",
+    title: "Glitch Zone",
+    icon: "🌀",
+    mechanic: "Phase-shifting hazards guard the final boss.",
+    guardian: "GLITCH OVERLORD",
+    bossIcon: "👹",
+  },
+];
+const WORLD_UNLOCK_KEY = "neonChaosUnlockedWorldIndex";
+const WORLD_SELECTION_KEY = "neonChaosSelectedWorld";
+const CAMPAIGN_COMPLETE_KEY = "neonChaosCampaignCompleted";
+const savedWorldUnlock = Number(getSavedSetting(WORLD_UNLOCK_KEY, "0"));
+let unlockedWorldIndex = Number.isInteger(savedWorldUnlock)
+  ? Math.max(0, Math.min(WORLDS.length - 1, savedWorldUnlock))
+  : 0;
+const savedWorldId = getSavedSetting(WORLD_SELECTION_KEY, WORLDS[0].id);
+let selectedWorldId = WORLDS.some((world, index) =>
+  world.id === savedWorldId && index <= unlockedWorldIndex
+)
+  ? savedWorldId
+  : WORLDS[0].id;
+let activeWorldId = selectedWorldId;
+let campaignCompleted = getSavedSetting(CAMPAIGN_COMPLETE_KEY, "false") === "true";
 
 let musicVolume = getSavedVolume("neonChaosMusicVolume", 0.22);
 let sfxVolume = getSavedVolume("neonChaosSfxVolume", 0.75);
 const savedGraphicsMode = getSavedSetting("neonChaosGraphicsMode", "high");
 let graphicsMode = savedGraphicsMode === "low" ? "low" : "high";
 let reducedEffects = getSavedSetting("neonChaosReducedEffects", "false") === "true";
+let highContrast = getSavedSetting("neonChaosHighContrast", "false") === "true";
 
 document.body.dataset.graphicsMode = graphicsMode;
 document.body.dataset.reducedEffects = String(reducedEffects);
+document.body.dataset.highContrast = String(highContrast);
 
 let sfxAudioContext = null;
 let musicDuckTimeout = null;
@@ -292,6 +437,10 @@ prestigeConfirmBtn && prestigeConfirmBtn.addEventListener("click", () => {
   // RESET SKINS
   ownedSkins = [];
   equippedSkin = "default";
+  customSkinSlots = [];
+  ownedCustomAccessories = [];
+  activeCustomSkinSlot = 0;
+  customSkinDraft = null;
   ownedTrails = ["off"];
   equippedTrail = "off";
 
@@ -328,28 +477,129 @@ prestigeConfirmBtn && prestigeConfirmBtn.addEventListener("click", () => {
   location.reload();
 });
 
-themeBtn && themeBtn.addEventListener("click", () => {
-  updateThemeMenuUI();
-  themeMenu.classList.add("show");
-});
-
-closeThemeMenu && closeThemeMenu.addEventListener("click", () => {
-  themeMenu.classList.remove("show");
-});
-
-function updateThemeMenuUI() {
-  document.querySelectorAll(".theme-option").forEach(btn => {
-    btn.classList.toggle("theme-active", btn.dataset.theme === theme);
-  });
+function getWorldById(worldId) {
+  return WORLDS.find((world) => world.id === worldId) || WORLDS[0];
 }
 
-document.querySelectorAll(".theme-option").forEach(btn => {
-  btn.addEventListener("click", () => {
-    applyTheme(btn.dataset.theme);
-    updateThemeMenuUI();
-    saveGame();
-    themeMenu.classList.remove("show");
+function applyWorldAppearance(worldId) {
+  activeWorldId = getWorldById(worldId).id;
+  gameContainer.dataset.world = activeWorldId;
+  document.body.dataset.activeWorld = activeWorldId;
+}
+
+function updateWorldSelectionUI() {
+  const selectedWorld = getWorldById(selectedWorldId);
+  if (worldSelectBtn) {
+    worldSelectBtn.dataset.world = selectedWorld.id;
+    worldSelectBtn.setAttribute("aria-label", `Change world. Current world: ${selectedWorld.title}`);
+    worldSelectBtn.title = `Change world from ${selectedWorld.title}`;
+  }
+  if (worldSelectIcon) {
+    worldSelectIcon.textContent = selectedWorld.icon;
+  }
+  if (worldSelectName) {
+    worldSelectName.textContent = selectedWorld.title.toUpperCase();
+  }
+  if (startGameBtn) {
+    startGameBtn.textContent =
+      score > 0 && activeWorldId === selectedWorldId
+        ? "RESUME RUN"
+        : `START ${selectedWorld.title.toUpperCase()}`;
+  }
+  if (!worldMapList) return;
+
+  while (worldMapList.firstChild) worldMapList.removeChild(worldMapList.firstChild);
+  WORLDS.forEach((world, index) => {
+    const unlocked = index <= unlockedWorldIndex;
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "world-map-option";
+    card.classList.toggle("is-selected", world.id === selectedWorldId);
+    card.disabled = !unlocked;
+    card.setAttribute("aria-pressed", String(world.id === selectedWorldId));
+
+    const icon = document.createElement("span");
+    icon.className = "world-map-icon";
+    icon.textContent = world.icon;
+
+    const details = document.createElement("span");
+    details.className = "world-map-details";
+    const name = document.createElement("strong");
+    name.textContent = world.title;
+    const mechanic = document.createElement("span");
+    mechanic.textContent = world.mechanic;
+    details.append(name, mechanic);
+
+    const status = document.createElement("span");
+    status.className = "world-map-status";
+    status.textContent = !unlocked
+      ? "LOCKED"
+      : world.id === selectedWorldId
+        ? "SELECTED"
+        : index === WORLDS.length - 1 && campaignCompleted
+          ? "CLEARED"
+          : "UNLOCKED";
+    card.append(icon, details, status);
+
+    if (unlocked) {
+      card.addEventListener("click", () => {
+        selectedWorldId = world.id;
+        saveSetting(WORLD_SELECTION_KEY, selectedWorldId);
+        updateWorldSelectionUI();
+        closeWorldSelect();
+      });
+    }
+
+    worldMapList.appendChild(card);
   });
+  if (typeof updateSidebarProgress === "function") updateSidebarProgress();
+}
+
+function updateSidebarProgress() {
+  const worldNameEl = document.getElementById("sidebar-world-name");
+  const unlockedEl = document.getElementById("sidebar-world-unlocked");
+  const campaignEl = document.getElementById("sidebar-campaign-status");
+  if (!worldNameEl && !unlockedEl && !campaignEl) return;
+
+  const selectedWorld = typeof getWorldById === "function" ? getWorldById(selectedWorldId) : null;
+  const totalWorlds = Array.isArray(WORLDS) ? WORLDS.length : 0;
+  const unlockedCount = typeof unlockedWorldIndex === "number" ? Math.max(1, Math.min(totalWorlds || 1, unlockedWorldIndex + 1)) : 1;
+
+  if (worldNameEl) {
+    worldNameEl.textContent = selectedWorld ? `${selectedWorld.icon} ${selectedWorld.title}` : "—";
+  }
+  if (unlockedEl) {
+    unlockedEl.textContent = totalWorlds ? `${unlockedCount} / ${totalWorlds}` : "—";
+  }
+  if (campaignEl) {
+    campaignEl.textContent = campaignCompleted ? "Cleared" : "In progress";
+  }
+}
+
+function openWorldSelect() {
+  if (!worldSelectOverlay) return;
+  updateWorldSelectionUI();
+  worldSelectOverlay.classList.add("show");
+  worldSelectOverlay.setAttribute("aria-hidden", "false");
+  closeWorldSelectBtn && closeWorldSelectBtn.focus();
+}
+
+function closeWorldSelect() {
+  if (!worldSelectOverlay) return;
+  worldSelectOverlay.classList.remove("show");
+  worldSelectOverlay.setAttribute("aria-hidden", "true");
+  worldSelectBtn && worldSelectBtn.focus();
+}
+
+worldSelectBtn && worldSelectBtn.addEventListener("click", openWorldSelect);
+closeWorldSelectBtn && closeWorldSelectBtn.addEventListener("click", closeWorldSelect);
+worldSelectOverlay && worldSelectOverlay.addEventListener("click", (event) => {
+  if (event.target === worldSelectOverlay) closeWorldSelect();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && worldSelectOverlay?.classList.contains("show")) {
+    closeWorldSelect();
+  }
 });
 
 settingsBtn && settingsBtn.addEventListener("click", () => {
@@ -358,11 +608,13 @@ settingsBtn && settingsBtn.addEventListener("click", () => {
 
 closeSettingsBtn && closeSettingsBtn.addEventListener("click", () => {
   settingsOverlay && settingsOverlay.classList.remove("show");
+  cancelControlBinding();
 });
 
 settingsOverlay && settingsOverlay.addEventListener("click", (event) => {
   if (event.target === settingsOverlay) {
     settingsOverlay.classList.remove("show");
+    cancelControlBinding();
   }
 });
 
@@ -412,6 +664,25 @@ let obstacles = [];
 let powerUps = [];
 let coins = [];
 let moneyBags = [];
+let playerBullets = [];
+let bossProjectiles = [];
+let bossPhase = "normal";
+let nextBossScore = 500;
+let nextBossScoreGap = 500;
+let bossesDefeatedThisRun = 0;
+let bossIsFinal = false;
+let bossHealth = 0;
+let bossMaxHealth = 0;
+let bossFightElapsed = 0;
+let bossMoveElapsed = 0;
+let bossAttackCooldown = 0;
+let bossTelegraphRemaining = 0;
+let bossShotCooldown = 0;
+let bossWarningRemaining = 0;
+let bossVictoryRemaining = 0;
+let bossGraceRemaining = 0;
+let bossBurstDamage = 0;
+let bossBurstStartedAt = 0;
 
 let achievementQueue = [];
 let achievementShowing = false;
@@ -428,6 +699,35 @@ let pendingBestScoreUpload = false;
 
 const SAVE_KEY = "neonChaosSecureSave";
 const SECRET_KEY = "NEON_SECRET_2026";
+const STARTER_BALANCE_KEY = "neonChaosStarterBalance";
+const hadExistingProgressBeforeLoad = [
+  SAVE_KEY,
+  "neonChaosCoins",
+  "neonChaosGems",
+  "neonChaosBest",
+  "neonChaosDeaths",
+  "neonChaosHighestSpeed",
+  "neonChaosRolls",
+  "neonChaosPlayTime",
+  "neonChaosLifetimePlayTime",
+  "neonChaosSkins",
+  "neonChaosSkin",
+  "neonChaosTrails",
+  "neonChaosTrail",
+  "neonChaosAchievements",
+  "neonChaosPrestige",
+  "neonChaosUsedPowerups",
+  "neonChaosPowerupsCollected",
+  "neonChaosDailyDate",
+  "neonChaosDailyChallenges",
+  "neonChaosDailyCompleted",
+  "neonChaosDailyClaimed",
+  "neonChaosDailyStreakClaim",
+  "neonChaosUnlockedWorldIndex",
+  "neonChaosSelectedWorld",
+  "neonChaosCampaignCompleted"
+].some((key) => localStorage.getItem(key) !== null) ||
+  Object.keys(localStorage).some((key) => key.startsWith("claim_"));
 
 function createChecksum(data) {
   return btoa(JSON.stringify(data) + SECRET_KEY);
@@ -460,6 +760,8 @@ function saveGame() {
     totalPlaySeconds,
     ownedSkins,
     equippedSkin,
+    customSkinSlots,
+    ownedCustomAccessories,
     ownedTrails,
     equippedTrail,
     prestigeLevel,
@@ -484,6 +786,18 @@ function loadGame() {
     localStorage.getItem(SAVE_KEY);
 
   if (!raw) {
+    if (getSavedSetting(STARTER_BALANCE_KEY, "") !== "complete") {
+      if (!hadExistingProgressBeforeLoad) {
+        coinCount = 50;
+        gemCount = 20;
+        authState.coins = coinCount;
+        authState.gems = gemCount;
+        localStorage.setItem("neonChaosCoins", String(coinCount));
+        localStorage.setItem("neonChaosGems", String(gemCount));
+        saveGame();
+      }
+      saveSetting(STARTER_BALANCE_KEY, "complete");
+    }
     return;
   }
 
@@ -503,6 +817,8 @@ function loadGame() {
 
       return;
     }
+
+    saveSetting(STARTER_BALANCE_KEY, "complete");
 
     coinCount =
       save.data.coins || 0;
@@ -560,6 +876,9 @@ function loadGame() {
 
     equippedSkin =
       save.data.equippedSkin || "default";
+
+    ownedCustomAccessories = normalizeOwnedCustomAccessories(save.data.ownedCustomAccessories);
+    customSkinSlots = normalizeCustomSkinSlots(save.data.customSkinSlots);
 
     ownedTrails = Array.isArray(save.data.ownedTrails)
       ? save.data.ownedTrails
@@ -803,6 +1122,7 @@ let internalState = false;
 let _t = 0;     // hold timer
 let _g = false; // gate
 let _gt;        // gate timeout
+let _holdTimer;
 let _c = 0;     // esc count
 let _ct;        // esc timer
 let _f = false; // flux state
@@ -827,6 +1147,7 @@ let voidBlastCooldown = false;
 let voidBlastReady = true;
 
 let voidBlastActive = false;
+let voidBlastEndTime = 0;
 
 let voidBlastCooldownEndTime = 0;
 
@@ -1014,6 +1335,92 @@ function formatTime(sec) {
 let ownedSkins = JSON.parse(
   localStorage.getItem("neonChaosSkins") || "[]"
 );
+
+const CUSTOM_SKIN_SLOT_PRICES = [10, 40, 60, 90, 130];
+const CUSTOM_SKIN_EMBLEMS = {
+  none: "",
+  star: "★",
+  bolt: "⚡",
+  heart: "♥",
+  diamond: "◆"
+};
+const CUSTOM_SKIN_ACCESSORIES = [
+  { id: "antenna", name: "Antenna", category: "head", price: 100, icon: "📡" },
+  { id: "satellite", name: "Tiny satellite", category: "head", price: 200, icon: "🛰️" },
+  { id: "ears", name: "Ears", category: "head", price: 150, icon: "⌃" },
+  { id: "horns", name: "Horns", category: "head", price: 200, icon: "♨" },
+  { id: "crown", name: "Crown", category: "head", price: 250, icon: "♛" },
+  { id: "halo", name: "Halo", category: "head", price: 300, icon: "◯" },
+  { id: "sunglasses", name: "Sunglasses", category: "face", price: 100, icon: "▰" },
+  { id: "visor", name: "Visor", category: "face", price: 150, icon: "▰" },
+  { id: "side-fins", name: "Side fins", category: "sides", price: 200, icon: "◀▶" },
+  { id: "wings", name: "Wings", category: "sides", price: 350, icon: "◀✦▶" }
+];
+const CUSTOM_SKIN_ACCESSORY_BY_ID = new Map(
+  CUSTOM_SKIN_ACCESSORIES.map((accessory) => [accessory.id, accessory])
+);
+
+let customSkinSlots = [];
+let ownedCustomAccessories = [];
+let activeCustomSkinSlot = 0;
+let customSkinDraft = null;
+
+function isCustomSkinColor(value) {
+  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
+}
+
+function normalizeOwnedCustomAccessories(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id) => CUSTOM_SKIN_ACCESSORY_BY_ID.has(id)))];
+}
+
+function createDefaultCustomSkin(slotNumber) {
+  return {
+    id: `custom-${slotNumber}`,
+    slot: slotNumber,
+    primary: "#00eaff",
+    accent: "#8b5cff",
+    glow: "#00eaff",
+    emblem: "none",
+    accessories: { head: null, face: null, sides: null }
+  };
+}
+
+function normalizeCustomSkinSlots(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, CUSTOM_SKIN_SLOT_PRICES.length).map((storedSkin, index) => {
+    const slotNumber = index + 1;
+    const defaults = createDefaultCustomSkin(slotNumber);
+    const accessories = storedSkin && typeof storedSkin.accessories === "object"
+      ? storedSkin.accessories
+      : {};
+    const normalizedAccessories = { head: null, face: null, sides: null };
+    Object.keys(normalizedAccessories).forEach((category) => {
+      const accessory = CUSTOM_SKIN_ACCESSORY_BY_ID.get(accessories[category]);
+      if (accessory && accessory.category === category && ownedCustomAccessories.includes(accessory.id)) {
+        normalizedAccessories[category] = accessory.id;
+      }
+    });
+
+    return {
+      ...defaults,
+      primary: isCustomSkinColor(storedSkin?.primary) ? storedSkin.primary : defaults.primary,
+      accent: isCustomSkinColor(storedSkin?.accent) ? storedSkin.accent : defaults.accent,
+      glow: isCustomSkinColor(storedSkin?.glow) ? storedSkin.glow : defaults.glow,
+      emblem: Object.prototype.hasOwnProperty.call(CUSTOM_SKIN_EMBLEMS, storedSkin?.emblem)
+        ? storedSkin.emblem
+        : defaults.emblem,
+      accessories: normalizedAccessories
+    };
+  });
+}
+
+function getCustomSkinById(skinId) {
+  const match = /^custom-(\d+)$/.exec(skinId || "");
+  if (!match) return null;
+  const slot = Number(match[1]);
+  return customSkinSlots[slot - 1]?.id === skinId ? customSkinSlots[slot - 1] : null;
+}
 
 const TRAIL_OPTIONS = [
   { id: "spark", name: "Spark", cost: 100, description: "Soft neon particles." },
@@ -1375,6 +1782,8 @@ if (savedVoidVersion !== VOID_VERSION) {
 }
 
 loadGame();
+applyWorldAppearance(selectedWorldId);
+updateWorldSelectionUI();
 const savedLifetimePlaytimeSeconds = parseInt(
   localStorage.getItem("neonChaosLifetimePlayTime") || "0",
   10
@@ -1406,87 +1815,301 @@ updateAchievementBadge();
 
 /* INPUT */
 
-/* ACCESS HANDLER (OBFUSCATED) */
+/* ACCESS HANDLER (DEVELOPER MODE) */
+
+let devStatusHideTimer = null;
+let devCommandFeedbackTimer = null;
+let devConsoleLastXPress = 0;
+let devAccessStage = 0; // 0 idle, 1 waiting for Shift+Z release, 2 awaiting Escape x3
+let devAccessTimeout = null;
+let devAccessEscCount = 0;
+let devDisableEscCount = 0;
+let devDisableEscTimer = null;
+const DEV_ACCESS_ESC_INTERVAL_MS = 2500;
+
+function clearDevCommandFeedback() {
+  const feedbackEl = document.getElementById("dev-mode-status-feedback");
+  if (!feedbackEl) return;
+  feedbackEl.textContent = "";
+  feedbackEl.classList.remove("success", "error");
+}
+
+function showDevCommandFeedback(success, message) {
+  const card = document.getElementById("dev-mode-status-card");
+  const feedbackEl = document.getElementById("dev-mode-status-feedback");
+  if (!card || !feedbackEl) return;
+
+  clearTimeout(devCommandFeedbackTimer);
+  card.classList.remove("hidden");
+  card.classList.add("show");
+  feedbackEl.textContent = message || (success ? "Command succeeded." : "Command failed.");
+  feedbackEl.classList.toggle("success", !!success);
+  feedbackEl.classList.toggle("error", !success);
+
+  devCommandFeedbackTimer = setTimeout(() => {
+    clearDevCommandFeedback();
+  }, 3500);
+}
+
+function showDevModeStatus(enabled, message = "") {
+  const card = document.getElementById("dev-mode-status-card");
+  const titleEl = document.getElementById("dev-mode-status-title");
+  const detailEl = document.getElementById("dev-mode-status-detail");
+  if (!card || !titleEl || !detailEl) return;
+
+  clearTimeout(devStatusHideTimer);
+  clearTimeout(devCommandFeedbackTimer);
+  clearDevCommandFeedback();
+  card.classList.remove("hidden");
+  card.classList.toggle("enabled", enabled);
+  card.classList.toggle("disabled", !enabled);
+  card.classList.add("show");
+
+  titleEl.textContent = enabled ? "Developer Mode Enabled" : "Developer Mode Disabled";
+  detailEl.textContent = message || (enabled
+    ? "Developer access is active. Press X twice for Dev Console. This notification stays until Developer Mode is disabled."
+    : "Developer tools are now turned off.");
+
+  if (!enabled) {
+    devStatusHideTimer = setTimeout(() => {
+      card.classList.remove("show");
+      card.classList.add("hidden");
+      card.classList.remove("disabled");
+      clearDevCommandFeedback();
+    }, 4000);
+  }
+}
+
+function openDevShortcutsPopup() {
+  const overlay = document.getElementById("dev-shortcuts-overlay");
+  if (!overlay) return;
+  overlay.classList.add("show");
+  overlay.setAttribute("aria-hidden", "false");
+  document.getElementById("dev-shortcuts-ok-btn")?.focus();
+}
+
+function closeDevShortcutsPopup() {
+  const overlay = document.getElementById("dev-shortcuts-overlay");
+  if (!overlay) return;
+  overlay.classList.remove("show");
+  overlay.setAttribute("aria-hidden", "true");
+}
+
+function openAdminContactForm() {
+  const category = document.getElementById("suggestion-category");
+  if (category) category.value = "admin_contact";
+  if (typeof window.openSuggestionForm === "function") {
+    window.openSuggestionForm({ category: "admin_contact" });
+  } else {
+    document.getElementById("suggestion-open-btn")?.click();
+    if (category) category.value = "admin_contact";
+  }
+  const message = document.getElementById("suggestion-message");
+  message && message.focus();
+}
+
+function resetDevAccessState() {
+  devAccessStage = 0;
+  _g = false;
+  _t = 0;
+  _c = 0;
+  devAccessEscCount = 0;
+  devDisableEscCount = 0;
+  clearTimeout(_holdTimer);
+  clearTimeout(_gt);
+  clearTimeout(_ct);
+  clearTimeout(devAccessTimeout);
+  clearTimeout(devDisableEscTimer);
+  _holdTimer = undefined;
+  devAccessTimeout = null;
+  devDisableEscTimer = null;
+}
+
+function beginDevAccessEscapeWindow() {
+  devAccessStage = 2;
+  devAccessEscCount = 0;
+  clearTimeout(devAccessTimeout);
+  devAccessTimeout = setTimeout(resetDevAccessState, 2000);
+}
+
+function setDeveloperMode(enabled) {
+  internalState = enabled;
+  _f = enabled;
+  resetDevAccessState();
+
+  if (enabled) {
+    rollResult.textContent = "⚠ Developer Mode Enabled";
+    resetRollResult();
+    showDevModeStatus(true, "Developer access is active. Alt shortcuts enabled. Press X twice for Dev Console.");
+    openDevShortcutsPopup();
+  } else {
+    devConsoleLastXPress = 0;
+    closeDevShortcutsPopup();
+    rollResult.textContent = "Developer Mode Disabled";
+    resetRollResult();
+    showDevModeStatus(false, "Developer mode and Dev Console access have been disabled.");
+  }
+}
 
 window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
 
-  
-  if ((e.keyCode === 16 && keys["z"]) || (e.keyCode === 90 && keys["shift"])) {
-    if (_t === 0) {
-      _t = Date.now();
-      _g = false;
-      clearTimeout(_gt);
-    }
-  }
+  if (e.code === "KeyZ") keys.z = true;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") keys.shift = true;
 
-  if (_t !== 0 && !_g && Date.now() - _t >= 3000) {
-    _g = true;
-    _gt = setTimeout(() => { _g = false; }, 5000);
-  }
-
-    
-    if (e.keyCode === 27) {
-
-    if (internalState) return;
-
-    if (_g) {
-      _c++;
-      clearTimeout(_ct);
-      _ct = setTimeout(() => { _c = 0; }, 1000);
-
-      if (_c >= 3) {
-        _f = true;
-        internalState = true;
-        _c = 0;
-
-        rollResult.textContent = "⚡ SYSTEM A ENABLED";
+  // Hold Shift+Z for 3 seconds, then wait for both keys to be released.
+  if (keys.z && keys.shift && _t === 0 && devAccessStage === 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    _t = Date.now();
+    clearTimeout(_holdTimer);
+    clearTimeout(devAccessTimeout);
+    _holdTimer = setTimeout(() => {
+      if (keys.z && keys.shift && devAccessStage === 0) {
+        devAccessStage = 1;
+        devAccessEscCount = 0;
       }
+    }, 3000);
+  }
+
+  const isEscape = e.code === "Escape" || e.key === "Escape";
+  if (isEscape && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    // Quick disable: while Developer Mode is enabled, press Esc 3 times
+    if (internalState && devAccessStage === 0) {
+      devDisableEscCount++;
+      clearTimeout(devDisableEscTimer);
+      devDisableEscTimer = setTimeout(() => { devDisableEscCount = 0; }, DEV_ACCESS_ESC_INTERVAL_MS);
+      if (devDisableEscCount >= 3) {
+        devDisableEscCount = 0;
+        setDeveloperMode(false);
+        return;
+      }
+    }
+
+    // After releasing Shift+Z, press Escape three times within two seconds.
+    if (devAccessStage === 2) {
+      devAccessEscCount++;
+      if (devAccessEscCount >= 3) {
+        setDeveloperMode(!internalState);
+      }
+      return;
     }
   }
 });
 
 window.addEventListener("keyup", (e) => {
-  if (e.keyCode === 16 || e.keyCode === 90) {
-    _t = 0;
+  if (e.code === "KeyZ") keys.z = false;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+    keys.shift = e.shiftKey;
   }
-});
 
-/* QUICK EXIT */
-let _dc = 0;   // disable counter
-let _dct;      // disable timer
+  if (!keys.z || !keys.shift) {
+    _t = 0;
+    clearTimeout(_holdTimer);
+    _holdTimer = undefined;
 
-window.addEventListener("keydown", (e) => {
-  if (!internalState) return;
-
-  if (e.keyCode === 27) {
-    _dc++;
-    clearTimeout(_dct);
-    _dct = setTimeout(() => { _dc = 0; }, 800);
-
-    if (_dc >= 3) {
-      internalState = false;
-      _f = false;
-
-      // reset activator state
-      _g = false;
-      _t = 0;
-      _c = 0;
-
-      _dc = 0;
-
-      rollResult.textContent = "⚡System A Disabled";
-      resetRollResult();
+    if (devAccessStage === 1 && !keys.z && !keys.shift) {
+      beginDevAccessEscapeWindow();
     }
   }
 });
 
 /* KEY STATE LISTENER */
+function isSuggestionOverlayOpen() {
+  return document.getElementById("suggestion-overlay")?.classList.contains("show") === true;
+}
+
+function isTextInputTarget(target) {
+  return target instanceof Element &&
+    Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+}
+
+function clearHeldKeys() {
+  Object.keys(keys).forEach(key => {
+    keys[key] = false;
+  });
+  keys.fire = false;
+  _t = 0;
+  _g = false;
+  _c = 0;
+  clearTimeout(_holdTimer);
+  clearTimeout(_gt);
+  clearTimeout(_ct);
+  _holdTimer = undefined;
+
+  if (devAccessStage === 1) {
+    beginDevAccessEscapeWindow();
+  }
+}
+
+function captureControlBinding(event) {
+  if (!pendingControlBinding) return;
+
+  if (event.code === "Escape") {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    cancelControlBinding("Control change cancelled.");
+    return;
+  }
+
+  if (event.ctrlKey || event.altKey || event.metaKey || !isBindableControlCode(event.code)) {
+    event.stopImmediatePropagation();
+    if (controlBindingStatus) {
+      controlBindingStatus.textContent = "Choose a letter, number, arrow, numpad key, or Space.";
+    }
+    return;
+  }
+
+  const conflict = CONTROL_ACTIONS.find((action) =>
+    action !== pendingControlBinding && controlBindings[action] === event.code
+  );
+  if (conflict) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (controlBindingStatus) {
+      controlBindingStatus.textContent = `${formatControlCode(event.code)} is already assigned. Choose another key.`;
+    }
+    return;
+  }
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const action = pendingControlBinding;
+  controlBindings[action] = event.code;
+  saveSetting(CONTROL_BINDINGS_KEY, JSON.stringify(controlBindings));
+  cancelControlBinding(`${action} is now ${formatControlCode(event.code)}.`);
+}
+
+window.addEventListener("keydown", captureControlBinding, true);
+
+document.addEventListener("neonChaosSuggestionOverlayChange", (event) => {
+  if (event.detail?.open) {
+    clearHeldKeys();
+  }
+});
+
 window.addEventListener("keydown", (e) => {
-  keys[e.key.toLowerCase()] = true;
+  if (
+    pendingControlBinding ||
+    e.ctrlKey || e.altKey || e.metaKey ||
+    isSuggestionOverlayOpen() ||
+    isTextInputTarget(e.target)
+  ) return;
+
+  const action = getControlActionForCode(e.code);
+  if (!action) return;
+  if (action === "ability") {
+    if (gameRunning && !e.repeat) {
+      e.preventDefault();
+      activateEquippedAbility();
+    }
+  } else {
+    keys[action] = true;
+    if (e.code.startsWith("Arrow")) e.preventDefault();
+  }
 });
 
 window.addEventListener("keyup", (e) => {
-  keys[e.key.toLowerCase()] = false;
+  const action = getControlActionForCode(e.code);
+  if (action && action !== "ability") keys[action] = false;
 });
 
 function updateMobileAbilityButton() {
@@ -1522,11 +2145,21 @@ mobileAbilityBtn && mobileAbilityBtn.addEventListener("pointerdown", (event) => 
 });
 mobileAbilityBtn && mobileAbilityBtn.addEventListener("click", activateEquippedAbility);
 
-/* SPACE POWERUPS */
-window.addEventListener("keydown", (e) => {
-  if (e.code !== "Space" || !gameRunning) return;
-  e.preventDefault();
-  activateEquippedAbility();
+if (mobileFireBtn) {
+  const stopMobileFire = () => {
+    keys.fire = false;
+  };
+  mobileFireBtn.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    keys.fire = true;
+  });
+  mobileFireBtn.addEventListener("pointerup", stopMobileFire);
+  mobileFireBtn.addEventListener("pointercancel", stopMobileFire);
+  mobileFireBtn.addEventListener("pointerleave", stopMobileFire);
+}
+
+window.addEventListener("blur", () => {
+  clearHeldKeys();
 });
 
 /* DEVTOOLS SHORTCUT BLOCKER */
@@ -1621,13 +2254,22 @@ function applySkin(skin) {
   "rainbow-skin",
   "phantom-skin",
   "phantom-shift",
-  "celestial-surge"
+  "celestial-surge",
+  "custom-player-skin"
 );
 
   player.style.boxShadow = "";
+  player.style.outline = "";
+  renderCustomSkinLayer(playerCustomLayer, null);
   updateMobileAbilityButton();
 
-  if (skin === "cyan") {
+  const customSkin = getCustomSkinById(skin);
+  if (customSkin) {
+    player.classList.add("custom-player-skin");
+    applyCustomSkinAppearance(player, playerCustomLayer, customSkin);
+  }
+
+  else if (skin === "cyan") {
 
     player.style.background =
       "linear-gradient(135deg, #00ffff, #0088ff)";
@@ -1722,6 +2364,38 @@ else {
   player.style.boxShadow =
     "0 0 15px #8e9191, 0 0 30px #4e474e";
       }
+  if (typeof updateLoadoutCard === "function") updateLoadoutCard();
+}
+
+function renderCustomSkinLayer(layer, customSkin) {
+  if (!layer) return;
+  layer.replaceChildren();
+  if (!customSkin) return;
+
+  const emblem = CUSTOM_SKIN_EMBLEMS[customSkin.emblem];
+  if (emblem) {
+    const emblemElement = document.createElement("span");
+    emblemElement.className = "custom-skin-emblem";
+    emblemElement.textContent = emblem;
+    layer.appendChild(emblemElement);
+  }
+
+  Object.entries(customSkin.accessories).forEach(([category, accessoryId]) => {
+    const accessory = CUSTOM_SKIN_ACCESSORY_BY_ID.get(accessoryId);
+    if (!accessory) return;
+    const accessoryElement = document.createElement("span");
+    accessoryElement.className = `custom-skin-accessory custom-skin-accessory--${category}`;
+    accessoryElement.textContent = accessory.icon;
+    accessoryElement.setAttribute("aria-hidden", "true");
+    layer.appendChild(accessoryElement);
+  });
+}
+
+function applyCustomSkinAppearance(element, layer, customSkin) {
+  element.style.background = `linear-gradient(135deg, ${customSkin.primary}, ${customSkin.accent})`;
+  element.style.boxShadow = `0 0 16px ${customSkin.glow}, 0 0 30px ${customSkin.glow}`;
+  element.style.outline = `1px solid ${customSkin.accent}`;
+  renderCustomSkinLayer(layer, customSkin);
 }
 
 function updateSkinButtons() {
@@ -1844,17 +2518,17 @@ function updateSkinButtons() {
 
     if (skin === "void") {
       status.textContent =
-        "0.3% Roll Chance";
+        "3% Roll Chance";
     }
 
     if (skin === "phantom") {
       status.textContent =
-        "0.1% Roll Chance";
+        "1% Roll Chance";
     }
 
     if (skin === "celestial") {
       status.textContent =
-        "0.2% Roll Chance";
+        "2% Roll Chance";
     }
   }
 }
@@ -1869,6 +2543,8 @@ else {
 }
 
 function getTrailColorForSkin(skin = equippedSkin) {
+  const customSkin = getCustomSkinById(skin);
+  if (customSkin) return customSkin.accent;
   const colors = {
     cyan: "#00eaff",
     pink: "#ff4fd8",
@@ -1915,6 +2591,7 @@ function selectTrail(trailId) {
   updateHomeStats();
   updateRollButton();
   renderTrailShop();
+  if (typeof updateLoadoutCard === "function") updateLoadoutCard();
   if (trailId !== "off" && trail && ownedTrails.includes(trailId)) {
     window.showToast && window.showToast(`${trail.name} equipped!`);
   }
@@ -1971,20 +2648,482 @@ function renderTrailShop() {
   });
 }
 
+function getSkinDisplayName(skin = equippedSkin) {
+  const customSkin = getCustomSkinById(skin);
+  if (customSkin) return `Custom Skin ${customSkin.slot}`;
+  const names = {
+    default: "Default",
+    cyan: "Cyan Skin",
+    pink: "Pink Skin",
+    gold: "Gold Skin",
+    galaxy: "Galaxy Skin",
+    lava: "Lava Skin",
+    matrix: "Matrix Skin",
+    rainbow: "Rainbow Skin",
+    gummy: "Gummy Skin",
+    void: "Void Skin",
+    celestial: "Celestial Skin",
+    phantom: "Phantom Skin"
+  };
+  return names[skin] || (skin ? skin.charAt(0).toUpperCase() + skin.slice(1) : "Default");
+}
+
+function getTrailDisplayName(trailId = equippedTrail) {
+  if (!trailId || trailId === "off") return "No Trail";
+  const trail = (typeof TRAIL_OPTIONS !== "undefined" ? TRAIL_OPTIONS : []).find(option => option.id === trailId);
+  return trail ? trail.name : (trailId.charAt(0).toUpperCase() + trailId.slice(1));
+}
+
+function getSkinAbilityLabel(skin = equippedSkin) {
+  const abilities = {
+    gummy: "Score Surge (10s)",
+    void: "Void Pulse",
+    phantom: "Phase Shift (10s)",
+    celestial: "Coin Magnet (10s)"
+  };
+  return abilities[skin] || "None";
+}
+
+function updateLoadoutCard() {
+  const skinEl = document.getElementById("loadout-skin");
+  const trailEl = document.getElementById("loadout-trail");
+  const abilityEl = document.getElementById("loadout-ability");
+  const swatchEl = document.getElementById("loadout-skin-swatch");
+  if (skinEl) skinEl.textContent = getSkinDisplayName(equippedSkin);
+  if (trailEl) trailEl.textContent = getTrailDisplayName(equippedTrail);
+  if (abilityEl) abilityEl.textContent = getSkinAbilityLabel(equippedSkin);
+  if (swatchEl) {
+    const styles = {
+      default: "linear-gradient(135deg, #8e9191, #4e474e)",
+      cyan: "linear-gradient(135deg, #00ffff, #0088ff)",
+      pink: "linear-gradient(135deg, #ff00ff, #ff66cc)",
+      gold: "linear-gradient(135deg, #ffdd33, #ffaa00)",
+      galaxy: "linear-gradient(135deg, #2b1055, #7597de, #ff00ff)",
+      lava: "linear-gradient(135deg, #ff2200, #ff8800, #ffff00)",
+      matrix: "linear-gradient(135deg, #001100, #00ff66, #003300)",
+      rainbow: "linear-gradient(135deg, red, orange, yellow, green, cyan, blue, violet)",
+      gummy: "linear-gradient(135deg, #ff4fa3, #ff8fcf, #6fdcff, #8ee8ff)",
+      void: "linear-gradient(135deg, #000000, #220044, #00ffff, #ffffff, #6600ff)",
+      celestial: "linear-gradient(135deg, #ffffff, #88ccff, #ffee88)",
+      phantom: "linear-gradient(135deg, #111111, #5500aa, #00ffee)"
+    };
+    const customSkin = getCustomSkinById(equippedSkin);
+    swatchEl.style.background = customSkin
+      ? `linear-gradient(135deg, ${customSkin.primary}, ${customSkin.accent})`
+      : styles[equippedSkin] || styles.default;
+  }
+}
+
+function setShopTab(tab = "skins") {
+  const tabs = document.querySelectorAll(".shop-tab[data-shop-tab]");
+  const panels = document.querySelectorAll(".shop-panel[data-shop-panel]");
+  tabs.forEach(btn => {
+    const active = btn.dataset.shopTab === tab;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  panels.forEach(panel => {
+    const active = panel.dataset.shopPanel === tab;
+    panel.classList.toggle("active", active);
+    panel.hidden = !active;
+  });
+  if (tab === "trails") renderTrailShop();
+}
+
+function openShop(tab = "skins") {
+  const overlay = document.getElementById("shop-overlay");
+  if (!overlay) return;
+  setShopTab(tab);
+  overlay.classList.add("show");
+  overlay.setAttribute("aria-hidden", "false");
+  const closeBtn = document.getElementById("shop-close-btn");
+  closeBtn && closeBtn.focus();
+}
+
+function closeShop() {
+  const overlay = document.getElementById("shop-overlay");
+  if (!overlay) return;
+  overlay.classList.remove("show");
+  overlay.setAttribute("aria-hidden", "true");
+  const openBtn = document.getElementById("shop-open-btn");
+  openBtn && openBtn.focus();
+}
+
 function openTrailShop() {
-  renderTrailShop();
-  const overlay = document.getElementById("trail-shop-overlay");
-  overlay && overlay.classList.add("show");
-  overlay && overlay.setAttribute("aria-hidden", "false");
-  document.getElementById("trail-shop-close-btn") && document.getElementById("trail-shop-close-btn").focus();
+  openShop("trails");
 }
 
 function closeTrailShop() {
-  const overlay = document.getElementById("trail-shop-overlay");
-  overlay && overlay.classList.remove("show");
-  overlay && overlay.setAttribute("aria-hidden", "true");
-  document.getElementById("trail-shop-btn") && document.getElementById("trail-shop-btn").focus();
+  closeShop();
 }
+
+function setCustomOverlayVisible(overlayId, visible) {
+  const overlay = document.getElementById(overlayId);
+  if (!overlay) return;
+  overlay.classList.toggle("show", visible);
+  overlay.setAttribute("aria-hidden", visible ? "false" : "true");
+}
+
+function renderCustomSkinSlots() {
+  const container = document.getElementById("custom-skin-slots");
+  const balance = document.getElementById("custom-skins-gem-balance");
+  if (!container) return;
+  container.replaceChildren();
+  if (balance) balance.textContent = `💎 ${gemCount.toLocaleString()}`;
+
+  CUSTOM_SKIN_SLOT_PRICES.forEach((price, index) => {
+    const slotNumber = index + 1;
+    const skin = customSkinSlots[index];
+    const card = document.createElement("article");
+    card.className = `custom-skin-slot-card${skin ? " is-owned" : " is-locked"}`;
+
+    if (skin) {
+      const preview = document.createElement("div");
+      preview.className = "custom-skin-slot-preview";
+      const layer = document.createElement("div");
+      layer.className = "custom-skin-layer";
+      applyCustomSkinAppearance(preview, layer, skin);
+      preview.appendChild(layer);
+
+      const title = document.createElement("h4");
+      title.textContent = `Custom Skin ${slotNumber}`;
+      const state = document.createElement("p");
+      state.className = "custom-skin-slot-state";
+      state.textContent = equippedSkin === skin.id ? "Currently equipped" : "Slot purchased";
+
+      const actions = document.createElement("div");
+      actions.className = "custom-skin-slot-actions";
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "custom-skin-action-btn";
+      editButton.textContent = "Customize";
+      editButton.addEventListener("click", () => openCustomSkinEditor(slotNumber));
+      const equipButton = document.createElement("button");
+      equipButton.type = "button";
+      equipButton.className = "custom-skin-action-btn";
+      equipButton.textContent = equippedSkin === skin.id ? "Equipped" : "Equip";
+      equipButton.disabled = equippedSkin === skin.id;
+      equipButton.addEventListener("click", () => equipCustomSkin(slotNumber));
+      actions.append(editButton, equipButton);
+      card.append(preview, title, state, actions);
+    } else {
+      const lockIcon = document.createElement("span");
+      lockIcon.className = "custom-skin-slot-lock";
+      lockIcon.textContent = "＋";
+      lockIcon.setAttribute("aria-hidden", "true");
+      const title = document.createElement("h4");
+      title.textContent = `Custom Slot ${slotNumber}`;
+      const state = document.createElement("p");
+      state.className = "custom-skin-slot-state";
+      const isNextSlot = slotNumber === customSkinSlots.length + 1;
+      state.textContent = isNextSlot
+        ? slotNumber === 1
+          ? "First slot · 75% off"
+          : "Unlock your next design slot"
+        : "Unlock the previous slot first";
+
+      const buyButton = document.createElement("button");
+      buyButton.type = "button";
+      buyButton.className = "custom-skin-action-btn custom-skin-buy-slot-btn";
+      buyButton.textContent = isNextSlot ? `Unlock · ${price} Gems` : "Locked";
+      buyButton.disabled = !isNextSlot;
+      buyButton.addEventListener("click", () => buyCustomSkinSlot(slotNumber));
+      card.append(lockIcon, title, state, buyButton);
+    }
+
+    container.appendChild(card);
+  });
+}
+
+function openCustomSkinSlots() {
+  closeShop();
+  renderCustomSkinSlots();
+  setCustomOverlayVisible("custom-skins-overlay", true);
+  document.getElementById("custom-skins-close-btn")?.focus();
+}
+
+function closeCustomSkinSlots() {
+  setCustomOverlayVisible("custom-skins-overlay", false);
+  openShop("skins");
+}
+
+function openCustomSkinEditor(slotNumber) {
+  const skin = customSkinSlots[slotNumber - 1];
+  if (!skin) return;
+
+  activeCustomSkinSlot = slotNumber;
+  customSkinDraft = {
+    ...skin,
+    accessories: { ...skin.accessories }
+  };
+  document.getElementById("custom-skin-editor-title").textContent = `CUSTOM SKIN ${slotNumber}`;
+  document.getElementById("custom-skin-preview-name").textContent = `Custom Skin ${slotNumber}`;
+  document.getElementById("custom-skin-primary").value = customSkinDraft.primary;
+  document.getElementById("custom-skin-accent").value = customSkinDraft.accent;
+  document.getElementById("custom-skin-glow").value = customSkinDraft.glow;
+  document.getElementById("custom-skin-emblem").value = customSkinDraft.emblem;
+  document.getElementById("custom-skin-editor-status").textContent =
+    "Unsaved edits are discarded if you leave without saving.";
+  updateCustomSkinDraftPreview();
+
+  setCustomOverlayVisible("custom-skins-overlay", false);
+  setCustomOverlayVisible("custom-skin-editor-overlay", true);
+  document.getElementById("custom-skin-editor-back-btn")?.focus();
+}
+
+function closeCustomSkinEditor() {
+  customSkinDraft = null;
+  setCustomOverlayVisible("custom-skin-editor-overlay", false);
+  setCustomOverlayVisible("custom-skins-overlay", true);
+  renderCustomSkinSlots();
+  document.getElementById("custom-skins-close-btn")?.focus();
+}
+
+function updateCustomSkinDraftFromControls() {
+  if (!customSkinDraft) return;
+  customSkinDraft.primary = document.getElementById("custom-skin-primary").value;
+  customSkinDraft.accent = document.getElementById("custom-skin-accent").value;
+  customSkinDraft.glow = document.getElementById("custom-skin-glow").value;
+  customSkinDraft.emblem = document.getElementById("custom-skin-emblem").value;
+  updateCustomSkinDraftPreview();
+}
+
+function updateCustomSkinDraftPreview() {
+  if (!customSkinDraft) return;
+  applyCustomSkinAppearance(
+    document.getElementById("custom-skin-preview"),
+    document.getElementById("custom-skin-preview-layer"),
+    customSkinDraft
+  );
+  renderCustomAccessoryCatalog();
+}
+
+function setCustomSkinEditorStatus(message, isError = false) {
+  const status = document.getElementById("custom-skin-editor-status");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("is-error", isError);
+  status.classList.toggle("is-success", !isError);
+}
+
+function renderCustomAccessoryCatalog() {
+  const list = document.getElementById("custom-accessory-list");
+  if (!list || !customSkinDraft) return;
+  list.replaceChildren();
+  const coinBalance = document.getElementById("custom-skin-coin-balance");
+  if (coinBalance) coinBalance.textContent = `🪙 ${coinCount.toLocaleString()}`;
+
+  const categories = [
+    { id: "head", label: "Head" },
+    { id: "face", label: "Face" },
+    { id: "sides", label: "Sides" }
+  ];
+
+  categories.forEach((category) => {
+    const group = document.createElement("section");
+    group.className = "custom-accessory-group";
+    const heading = document.createElement("h5");
+    heading.textContent = category.label;
+    const options = document.createElement("div");
+    options.className = "custom-accessory-options";
+
+    CUSTOM_SKIN_ACCESSORIES
+      .filter((accessory) => accessory.category === category.id)
+      .forEach((accessory) => {
+        const owned = ownedCustomAccessories.includes(accessory.id);
+        const equipped = customSkinDraft.accessories[category.id] === accessory.id;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `custom-accessory-option${owned ? " is-owned" : " is-locked"}${equipped ? " is-equipped" : ""}`;
+        button.setAttribute("aria-pressed", equipped ? "true" : "false");
+
+        const icon = document.createElement("span");
+        icon.className = "custom-accessory-icon";
+        icon.textContent = accessory.icon;
+        icon.setAttribute("aria-hidden", "true");
+        const name = document.createElement("span");
+        name.className = "custom-accessory-name";
+        name.textContent = accessory.name;
+        const status = document.createElement("span");
+        status.className = "custom-accessory-price";
+        status.textContent = !owned
+          ? `${accessory.price} Coins`
+          : equipped
+            ? "Equipped"
+            : "Owned · Equip";
+        button.append(icon, name, status);
+        button.addEventListener("click", () => selectCustomAccessory(accessory));
+        options.appendChild(button);
+      });
+
+    group.append(heading, options);
+    list.appendChild(group);
+  });
+}
+
+function selectCustomAccessory(accessory) {
+  if (!customSkinDraft) return;
+  if (!ownedCustomAccessories.includes(accessory.id)) {
+    if (coinCount < accessory.price) {
+      setCustomSkinEditorStatus(
+        `You need ${accessory.price - coinCount} more coins to buy ${accessory.name}.`,
+        true
+      );
+      return;
+    }
+
+    const previousCoins = coinCount;
+    coinCount -= accessory.price;
+    authState.coins = coinCount;
+    ownedCustomAccessories.push(accessory.id);
+    if (!saveGame()) {
+      coinCount = previousCoins;
+      authState.coins = previousCoins;
+      ownedCustomAccessories = ownedCustomAccessories.filter((id) => id !== accessory.id);
+      setCustomSkinEditorStatus("Purchase could not be saved. Your coins were not spent.", true);
+      return;
+    }
+    localStorage.setItem("neonChaosCoins", String(coinCount));
+    coinCountEl.textContent = coinCount;
+    updateHomeStats();
+    customSkinDraft.accessories[accessory.category] = accessory.id;
+    setCustomSkinEditorStatus(`${accessory.name} bought and equipped in this preview. Save to keep the design.`);
+  } else {
+    customSkinDraft.accessories[accessory.category] =
+      customSkinDraft.accessories[accessory.category] === accessory.id ? null : accessory.id;
+    setCustomSkinEditorStatus(
+      customSkinDraft.accessories[accessory.category]
+        ? `${accessory.name} selected. Save to keep the design.`
+        : `${accessory.name} removed from this design. Save to keep the change.`
+    );
+  }
+  updateCustomSkinDraftPreview();
+}
+
+function buyCustomSkinSlot(slotNumber) {
+  const expectedSlot = customSkinSlots.length + 1;
+  if (slotNumber !== expectedSlot || slotNumber > CUSTOM_SKIN_SLOT_PRICES.length) return;
+  const price = CUSTOM_SKIN_SLOT_PRICES[slotNumber - 1];
+  const status = document.getElementById("custom-skin-slots-status");
+  if (gemCount < price) {
+    if (status) {
+      status.textContent = `You need ${price - gemCount} more gems to unlock this slot.`;
+      status.classList.add("is-error");
+    }
+    return;
+  }
+
+  const previousGems = gemCount;
+  gemCount -= price;
+  authState.gems = gemCount;
+  customSkinSlots.push(createDefaultCustomSkin(slotNumber));
+  if (!saveGame()) {
+    gemCount = previousGems;
+    authState.gems = previousGems;
+    customSkinSlots.pop();
+    if (status) {
+      status.textContent = "Slot purchase could not be saved. Your gems were not spent.";
+      status.classList.add("is-error");
+    }
+    return;
+  }
+
+  localStorage.setItem("neonChaosGems", String(gemCount));
+  updateHomeStats();
+  renderCustomSkinSlots();
+  if (status) {
+    status.textContent = `Custom Slot ${slotNumber} unlocked.`;
+    status.classList.remove("is-error");
+  }
+  openCustomSkinEditor(slotNumber);
+}
+
+function equipCustomSkin(slotNumber) {
+  const skin = customSkinSlots[slotNumber - 1];
+  if (!skin) return;
+  const previousSkin = equippedSkin;
+  equippedSkin = skin.id;
+  if (!saveGame()) {
+    equippedSkin = previousSkin;
+    const status = document.getElementById("custom-skin-slots-status");
+    if (status) {
+      status.textContent = "Skin could not be equipped because the save did not complete.";
+      status.classList.add("is-error");
+    }
+    return;
+  }
+  localStorage.setItem("neonChaosSkin", equippedSkin);
+  applySkin(equippedSkin);
+  updateSkinButtons();
+  updateLoadoutCard();
+  renderCustomSkinSlots();
+}
+
+function saveCustomSkinDraft(equipAfterSave = false) {
+  if (!customSkinDraft || !activeCustomSkinSlot) return;
+  updateCustomSkinDraftFromControls();
+  const slotIndex = activeCustomSkinSlot - 1;
+  const previousSkin = customSkinSlots[slotIndex];
+  const previousEquippedSkin = equippedSkin;
+  const savedSkin = normalizeCustomSkinSlots([
+    ...customSkinSlots.slice(0, slotIndex),
+    customSkinDraft,
+    ...customSkinSlots.slice(slotIndex + 1)
+  ])[slotIndex];
+  customSkinSlots[slotIndex] = savedSkin;
+  if (equipAfterSave) equippedSkin = savedSkin.id;
+
+  if (!saveGame()) {
+    customSkinSlots[slotIndex] = previousSkin;
+    equippedSkin = previousEquippedSkin;
+    setCustomSkinEditorStatus("Skin could not be saved. Your last saved design is unchanged.", true);
+    return;
+  }
+
+  localStorage.setItem("neonChaosSkin", equippedSkin);
+  if (equipAfterSave) applySkin(equippedSkin);
+  updateSkinButtons();
+  updateLoadoutCard();
+  closeCustomSkinEditor();
+  const slotsStatus = document.getElementById("custom-skin-slots-status");
+  if (slotsStatus) {
+    slotsStatus.textContent = equipAfterSave
+      ? `Custom Skin ${activeCustomSkinSlot} saved and equipped.`
+      : `Custom Skin ${activeCustomSkinSlot} saved.`;
+    slotsStatus.classList.remove("is-error");
+  }
+}
+
+document.getElementById("custom-skins-open-btn")?.addEventListener("click", openCustomSkinSlots);
+document.getElementById("custom-skins-close-btn")?.addEventListener("click", closeCustomSkinSlots);
+document.getElementById("custom-skins-overlay")?.addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeCustomSkinSlots();
+});
+document.getElementById("custom-skin-editor-back-btn")?.addEventListener("click", closeCustomSkinEditor);
+document.getElementById("custom-skin-editor-overlay")?.addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeCustomSkinEditor();
+});
+["custom-skin-primary", "custom-skin-accent", "custom-skin-glow", "custom-skin-emblem"]
+  .forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", updateCustomSkinDraftFromControls);
+    document.getElementById(id)?.addEventListener("change", updateCustomSkinDraftFromControls);
+  });
+document.getElementById("custom-skin-save-btn")?.addEventListener("click", () => saveCustomSkinDraft(false));
+document.getElementById("custom-skin-save-equip-btn")?.addEventListener("click", () => saveCustomSkinDraft(true));
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const editor = document.getElementById("custom-skin-editor-overlay");
+  const slots = document.getElementById("custom-skins-overlay");
+  if (editor?.classList.contains("show")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeCustomSkinEditor();
+  } else if (slots?.classList.contains("show")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeCustomSkinSlots();
+  }
+}, true);
 
 if (
   equippedSkin === "void" &&
@@ -2013,7 +3152,8 @@ if (
 if (
   equippedSkin !== "default" &&
   equippedSkin !== "void" &&
-  !ownedSkins.includes(equippedSkin)
+  !ownedSkins.includes(equippedSkin) &&
+  !getCustomSkinById(equippedSkin)
 ) {
 
   equippedSkin = "default";
@@ -2023,6 +3163,7 @@ applySkin(equippedSkin);
 
 updateSkinButtons();
 updateRollButton();
+if (typeof updateLoadoutCard === "function") updateLoadoutCard();
 
     document.querySelectorAll(".skin").forEach((skinEl) => {
 
@@ -2145,17 +3286,40 @@ updateRollButton();
 
 });
 
-document.getElementById("trail-shop-btn") && document.getElementById("trail-shop-btn").addEventListener("click", openTrailShop);
-document.getElementById("trail-shop-close-btn") && document.getElementById("trail-shop-close-btn").addEventListener("click", closeTrailShop);
-document.getElementById("trail-shop-overlay") && document.getElementById("trail-shop-overlay").addEventListener("click", (event) => {
-  if (event.target === event.currentTarget) closeTrailShop();
+
+document.getElementById("dev-shortcuts-close-btn")?.addEventListener("click", closeDevShortcutsPopup);
+document.getElementById("dev-shortcuts-ok-btn")?.addEventListener("click", closeDevShortcutsPopup);
+document.getElementById("dev-shortcuts-contact-btn")?.addEventListener("click", () => {
+  closeDevShortcutsPopup();
+  openAdminContactForm();
+});
+document.getElementById("dev-shortcuts-overlay")?.addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeDevShortcutsPopup();
 });
 document.addEventListener("keydown", (event) => {
-  if (
-    event.key === "Escape" &&
-    document.getElementById("trail-shop-overlay") && document.getElementById("trail-shop-overlay").classList.contains("show")
-  ) {
-    closeTrailShop();
+  if (event.key === "Escape" && document.getElementById("dev-shortcuts-overlay")?.classList.contains("show")) {
+    closeDevShortcutsPopup();
+  }
+});
+document.getElementById("home-message-owner-btn")?.addEventListener("click", openAdminContactForm);
+window.openAdminContactForm = openAdminContactForm;
+
+document.getElementById("shop-open-btn") && document.getElementById("shop-open-btn").addEventListener("click", () => openShop("skins"));
+document.getElementById("shop-close-btn") && document.getElementById("shop-close-btn").addEventListener("click", closeShop);
+document.getElementById("shop-overlay") && document.getElementById("shop-overlay").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeShop();
+});
+document.querySelectorAll(".shop-tab[data-shop-tab]").forEach((tabBtn) => {
+  tabBtn.addEventListener("click", () => setShopTab(tabBtn.dataset.shopTab));
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    const shopOverlay = document.getElementById("shop-overlay");
+    if (shopOverlay && shopOverlay.classList.contains("show")) {
+      event.preventDefault();
+      closeShop();
+      return;
+    }
   }
 });
 
@@ -2368,9 +3532,9 @@ window.addEventListener("keydown", (e) => {
 
     fluxMaxStats();
 
-    rollResult.textContent =
-      "📊 STATS BOOST";
-      resetRollResult();
+    rollResult.textContent = "📊 STATS BOOST";
+    resetRollResult();
+    showDevCommandFeedback(true, "Max stats successfully applied.");
   }
 
   /* A2=Co */
@@ -2384,9 +3548,9 @@ window.addEventListener("keydown", (e) => {
 
     fluxCoins(500);
 
-    rollResult.textContent =
-      "💰 +500";
+    rollResult.textContent = "💰 +500";
     resetRollResult();
+    showDevCommandFeedback(true, "500 coins successfully added.");
   }
 
   /* A3=Sc */
@@ -2400,9 +3564,9 @@ window.addEventListener("keydown", (e) => {
 
     fluxScore(100000);
 
-    rollResult.textContent =
-      "SCORE +100000";
+    rollResult.textContent = "SCORE +100000";
     resetRollResult();
+    showDevCommandFeedback(true, "100,000 score successfully added.");
   }
 
   /* A4=Sk */
@@ -2416,130 +3580,179 @@ window.addEventListener("keydown", (e) => {
 
     fluxUnlockEverything();
 
-    rollResult.textContent =
-      "ALL SKINS UNLOCKED";
+    rollResult.textContent = "ALL SKINS UNLOCKED";
     resetRollResult();
+    showDevCommandFeedback(true, "All skins successfully unlocked.");
   }
 });
 
 window.addEventListener("keydown", (e) => {
   if (!internalState) return;
+  if (isSuggestionOverlayOpen() || isTextInputTarget(e.target)) return;
+  if (e.repeat) return;
 
-  if (e.key === "`") {
-    const command = prompt("X93 FLUX CONSOLE");
-    if (!command) return;
+  const isXKey = e.code === "KeyX" || e.key === "x" || e.key === "X";
+  if (!isXKey || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
 
-    // --- NEW: direct stat assignment ---
-    const match = command.match(/^(\w+)\s*=\s*(\d+)$/);
-    if (match) {
-      const field = match[1].toLowerCase();
-      const value = Number(match[2]);
+  const now = Date.now();
+  if (now - devConsoleLastXPress > 450) {
+    devConsoleLastXPress = now;
+    return;
+  }
+  devConsoleLastXPress = 0;
+  e.preventDefault();
 
-      switch (field) {
-        case "coins":
-              coinCount = value;
-              coinCountEl.textContent = coinCount;
-              authState.coins = coinCount;
-              saveGame();
-          rollResult.textContent = `💰 Coins set to ${value}`;
+  const command = prompt("Dev Console");
+  if (!command) return;
+
+  // --- direct stat assignment ---
+  const match = command.match(/^(\w+)\s*=\s*(\d+)$/);
+  if (match) {
+    const field = match[1].toLowerCase();
+    const value = Number(match[2]);
+
+    let devCommandSuccess = true;
+    let devCommandMessage = "";
+
+    switch (field) {
+      case "coins":
+            coinCount = value;
+            coinCountEl.textContent = coinCount;
+            authState.coins = coinCount;
+            saveGame();
+        rollResult.textContent = `Coins set to ${value}`;
+        devCommandMessage = `Coins set to ${value.toLocaleString()} successfully.`;
+        break;
+
+      case "gems":
+        gemCount = value;
+        authState.gems = gemCount;
+        localStorage.setItem("neonChaosGems", String(gemCount));
+        updateHomeStats();
+        saveGame();
+        rollResult.textContent = `Gems set to ${value}`;
+        devCommandMessage = `Gems set to ${value.toLocaleString()} successfully.`;
+        break;
+
+      case "prestigetokens":
+      case "tokens":
+        if (!Number.isSafeInteger(value)) {
+          devCommandSuccess = false;
+          devCommandMessage = "Command failed: Prestige Tokens must be a safe whole number.";
+          rollResult.textContent = "Invalid Prestige Token amount";
           break;
+        }
+        prestigeTokens = value;
+        authState.prestigeTokens = prestigeTokens;
+        renderPrestigeShop();
+        updatePrestigeShopSummary();
+        updateHomeStats();
+        saveGame();
+        rollResult.textContent = `Prestige Tokens set to ${value}`;
+        devCommandMessage = `${value.toLocaleString()} Prestige Tokens successfully set.`;
+        break;
 
-        case "gems":
-          gemCount = value;
-          authState.gems = gemCount;
-          localStorage.setItem("neonChaosGems", String(gemCount));
-          updateHomeStats();
-          saveGame();
-          rollResult.textContent = `💎 Gems set to ${value}`;
-          break;
+      case "score":
+        score = value;
+        scoreEl.textContent = score;
+        rollResult.textContent = `Score set to ${value}`;
+        devCommandMessage = `Score set to ${value.toLocaleString()} successfully.`;
+        break;
 
-        case "score":
-          score = value;
-          scoreEl.textContent = score;
-          rollResult.textContent = `Score set to ${value}`;
-          break;
+      case "best":
+      case "bestscore":
+        bestScore = value;
+        bestScoreEl.textContent = bestScore;
+        authState.bestScore = bestScore;
+        saveGame();
+        rollResult.textContent = `Best Score set to ${value}`;
+        devCommandMessage = `Best Score set to ${value.toLocaleString()} successfully.`;
+        break;
 
-        case "best":
-        case "bestscore":
-          bestScore = value;
-          bestScoreEl.textContent = bestScore;
-          authState.bestScore = bestScore;
-          saveGame();
-          rollResult.textContent = `Best Score set to ${value}`;
-          break;
+      case "deaths":
+        totalDeaths = value;
+        totalDeathsEl.textContent = totalDeaths;
+        authState.totalDeaths = totalDeaths;
+        saveGame();
+        rollResult.textContent = `Deaths set to ${value}`;
+        devCommandMessage = `Deaths set to ${value.toLocaleString()} successfully.`;
+        break;
 
-        case "deaths":
-          totalDeaths = value;
-          totalDeathsEl.textContent = totalDeaths;
-          authState.totalDeaths = totalDeaths;
-          saveGame();
-          rollResult.textContent = `Deaths set to ${value}`;
-          break;
+      case "speed":
+      case "highestspeed":
+        highestSpeed = value;
+        highestSpeedEl.textContent = highestSpeed;
+        authState.highestSpeed = highestSpeed;
+        saveGame();
+        rollResult.textContent = `Highest Speed set to ${value}`;
+        devCommandMessage = `Highest Speed set to ${value.toLocaleString()} successfully.`;
+        break;
 
-        case "speed":
-        case "highestspeed":
-          highestSpeed = value;
-          highestSpeedEl.textContent = highestSpeed;
-          authState.highestSpeed = highestSpeed;
-          saveGame();
-          rollResult.textContent = `Highest Speed set to ${value}`;
-          break;
+      case "rolls":
+        totalRolls = value;
+        totalRollsEl.textContent = totalRolls;
+        authState.totalRolls = totalRolls;
+        saveGame();
+        rollResult.textContent = `Rolls set to ${value}`;
+        devCommandMessage = `Rolls set to ${value.toLocaleString()} successfully.`;
+        break;
 
-        case "rolls":
-          totalRolls = value;
-          totalRollsEl.textContent = totalRolls;
-          authState.totalRolls = totalRolls;
-          saveGame();
-          rollResult.textContent = `Rolls set to ${value}`;
-          break;
+      case "playtime":
+      case "time":
+        totalPlaySeconds = value;
+        authState.totalPlaySeconds = totalPlaySeconds;
+        timePlayedEl.textContent = formatTime(totalPlaySeconds);
+        updatePrestigeRequirementsUI();
+        saveGame();
+        rollResult.textContent = `Play Time set to ${value}s`;
+        devCommandMessage = `Play time set to ${value.toLocaleString()}s successfully.`;
+        break;
 
-        case "playtime":
-        case "time":
-          totalPlaySeconds = value;
-          authState.totalPlaySeconds = totalPlaySeconds;
-          timePlayedEl.textContent = formatTime(totalPlaySeconds);
-          updatePrestigeRequirementsUI();
-          saveGame();
-          rollResult.textContent = `Play Time set to ${value}s`;
-          break;
-
-        default:
-          rollResult.textContent = "Unknown stat name";
-      }
-
-      resetRollResult();
-      return;
+      default:
+        devCommandSuccess = false;
+        devCommandMessage = `Command failed: unknown stat "${field}".`;
+        rollResult.textContent = "Unknown stat name";
     }
 
-    // --- OLD COMMANDS STILL WORK ---
-    if (command === "coins") {
-      fluxCoins(5000);
-      rollResult.textContent = "💰 +5000 COINS";
-      resetRollResult();
-    }
+    showDevCommandFeedback(devCommandSuccess, devCommandMessage);
 
-    else if (command === "score") {
-      fluxScore(500000);
-      rollResult.textContent = "+500000 SCORE";
-      resetRollResult();
-    }
+    resetRollResult();
+    return;
+  }
 
-    else if (command === "skins") {
-      fluxRareUnlock();
-      rollResult.textContent = "UNLOCK ALL RARE SKINS";
-      resetRollResult();
-    }
+  // --- legacy commands still work ---
+  if (command === "coins") {
+    fluxCoins(5000);
+    rollResult.textContent = "💰 +5000 COINS";
+    resetRollResult();
+    showDevCommandFeedback(true, "5,000 coins successfully added.");
+  }
 
-    else if (command === "max") {
-      fluxMaxStats();
-      rollResult.textContent = "📊 MAX STATS";
-      resetRollResult();
-    }
+  else if (command === "score") {
+    fluxScore(500000);
+    rollResult.textContent = "+500000 SCORE";
+    resetRollResult();
+    showDevCommandFeedback(true, "500,000 score successfully added.");
+  }
 
-    else {
-      rollResult.textContent = "UNKNOWN COMMAND";
-      resetRollResult();
-    }
+  else if (command === "skins") {
+    fluxRareUnlock();
+    rollResult.textContent = "UNLOCK ALL RARE SKINS";
+    resetRollResult();
+    showDevCommandFeedback(true, "Rare skins unlocked successfully.");
+  }
+
+  else if (command === "max") {
+    fluxMaxStats();
+    rollResult.textContent = "📊 MAX STATS";
+    resetRollResult();
+    showDevCommandFeedback(true, "Max stats successfully applied.");
+  }
+
+  else {
+    rollResult.textContent = "UNKNOWN COMMAND";
+    resetRollResult();
+    showDevCommandFeedback(false, `Command failed: unknown command "${command}".`);
   }
 });
 
@@ -2912,7 +4125,8 @@ function showToast(message, duration = 2800) {
   if (!toast) return;
   toast.textContent = message;
   toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), duration);
+  clearTimeout(showToast.timeout);
+  showToast.timeout = setTimeout(() => toast.classList.remove("show"), duration);
 }
 
 window.showToast = showToast;
@@ -3035,7 +4249,7 @@ function getScoreGain(delta) {
 }
 
 function getSpeedThreshold(level) {
-  return (level * 50) / getPrestigeBoostFactor("speedGain");
+  return (25 * level * (level + 1)) / getPrestigeBoostFactor("speedGain");
 }
 
 function updatePrestigeShopSummary() {
@@ -3218,20 +4432,20 @@ function updatePlayer() {
   if (!gameRunning) return;
 
   playerMovingThisFrame = Boolean(
-    keys["arrowleft"] || keys.a || keys["arrowright"] || keys.d || touchSteering
+    keys.left || keys.right || touchSteering
   );
 
   const rect = gameContainer.getBoundingClientRect();
   const playerWidth = player.offsetWidth;
 
   // MOVEMENT
-  if (keys["arrowleft"] || keys["a"]) {
+  if (keys.left) {
     playerX -= playerSpeed;
     lastTrailDirection = -1;
     lastHorizontalMoveTime = Date.now();
   }
 
-  if (keys["arrowright"] || keys["d"]) {
+  if (keys.right) {
     playerX += playerSpeed;
     lastTrailDirection = 1;
     lastHorizontalMoveTime = Date.now();
@@ -3298,17 +4512,22 @@ function spawnObstacle() {
   obstacle.style.left =
     `${Math.random() * (rect.width - size)}px`;
 
-  obstacle.dataset.speed =
-    2 + Math.random() * (2 + speedLevel * 0.7);
+  if (activeWorldId === "circuit-foundry") {
+    obstacle.classList.add("foundry-orb");
+    obstacle.dataset.drift = String((Math.random() < 0.5 ? -1 : 1) * (0.65 + Math.random() * 1.1));
+  } else if (activeWorldId === "glitch-zone") {
+    obstacle.classList.add("glitch-orb");
+    obstacle.dataset.phaseTimer = String(900 + Math.random() * 900);
+    obstacle.dataset.phaseHidden = "false";
+  }
 
-  gameContainer.appendChild(obstacle);
-
-  const base = 2 + Math.random() * (2 + speedLevel * 0.7);
+  const speedBonus = Math.min(speedLevel - 1, 24) * 0.35;
+  const base = 2 + Math.random() * (2 + speedBonus);
   obstacle.dataset.baseSpeed = String(base);
   // keep legacy `speed` for compatibility
   obstacle.dataset.speed = String(base);
 
-  gameContainer.appendChild(obstacle);
+  gameWorld.appendChild(obstacle);
 
   obstacles.push(obstacle);
 }
@@ -3325,6 +4544,30 @@ function updateObstacles(delta) {
   for (let i = obstacles.length - 1; i >= 0; i--) {
 
     const o = obstacles[i];
+
+    if (activeWorldId === "circuit-foundry") {
+      let left = parseFloat(o.style.left) || 0;
+      let drift = parseFloat(o.dataset.drift) || 0;
+      left += drift * (delta / 16.67);
+      if (left < 0 || left + o.offsetWidth > gameContainer.clientWidth) {
+        drift *= -1;
+        left = Math.max(0, Math.min(gameContainer.clientWidth - o.offsetWidth, left));
+        o.dataset.drift = String(drift);
+      }
+      o.style.left = `${left}px`;
+    }
+
+    if (activeWorldId === "glitch-zone") {
+      let phaseTimer = parseFloat(o.dataset.phaseTimer) - delta;
+      if (phaseTimer <= 0) {
+        const phaseHidden = o.dataset.phaseHidden !== "true";
+        o.dataset.phaseHidden = String(phaseHidden);
+        o.classList.toggle("glitch-phased", phaseHidden);
+        o.classList.toggle("glitch-warning", !phaseHidden);
+        phaseTimer = phaseHidden ? 850 : 1500;
+      }
+      o.dataset.phaseTimer = String(phaseTimer);
+    }
 
     // BASE SPEED
       const baseSpeed = parseFloat(o.dataset.baseSpeed) || parseFloat(o.dataset.speed) || 0;
@@ -3353,8 +4596,8 @@ function updateObstacles(delta) {
     }
 
     if (
-      checkCollision(player, o) ||
-      checkCollision(playerWrap, o)
+      o.dataset.phaseHidden !== "true" &&
+      (checkCollision(player, o) || checkCollision(playerWrap, o))
     ) {
 
       if (phantomShiftActive) {
@@ -3386,7 +4629,7 @@ function updateObstacles(delta) {
 
 /* COINS */
 
-function spawnCoin() {
+function spawnCoin(trailX = null, trailTop = -40) {
 
   const rect =
     gameContainer.getBoundingClientRect();
@@ -3400,15 +4643,15 @@ function spawnCoin() {
   c.style.height = "22px";
 
   c.style.left =
-    `${Math.random() * (rect.width - 22)}px`;
+    `${trailX === null ? Math.random() * (rect.width - 22) : Math.max(0, Math.min(rect.width - 22, trailX))}px`;
 
-  c.style.top = "-40px";
+  c.style.top = `${trailTop}px`;
 
   const cSpeed = 3;
   c.dataset.baseSpeed = String(cSpeed);
   c.dataset.speed = String(cSpeed);
 
-  gameContainer.appendChild(c);
+  gameWorld.appendChild(c);
 
   coins.push(c);
 }
@@ -3436,7 +4679,7 @@ function spawnMoneyBag() {
   bag.dataset.baseSpeed = String(bagSpeed);
   bag.dataset.speed = String(bagSpeed);
 
-  gameContainer.appendChild(bag);
+  gameWorld.appendChild(bag);
 
   moneyBags.push(bag);
 }
@@ -3624,7 +4867,7 @@ p.appendChild(icon);
   p.dataset.type = type;
   p.dataset.speed = 2.5;
 
-  gameContainer.appendChild(p);
+  gameWorld.appendChild(p);
 
   powerUps.push(p);
 }
@@ -3841,12 +5084,15 @@ if (type === "shield") {
 
 function activateVoidBlast() {
 
+  const now = Date.now();
+
   voidBlastCooldown = true;
 
   voidBlastReady = false;
 
   voidBlastActive = true;
-  voidTimer.textContent = "BOOM!";
+  voidBlastEndTime = now + 3000;
+  voidBlastCooldownEndTime = now + 8000;
 
   // Track activation for achievement
   totalVoidBlasts++;
@@ -3856,7 +5102,10 @@ function activateVoidBlast() {
     unlockAchievement("void_walker");
   }
 
-  /* DESTROY ALL OBSTACLES */
+  rollResult.textContent = "VOID BLAST ACTIVATED";
+  resetRollResult();
+
+  /* DESTROY ALL VISIBLE OBSTACLES */
 
   obstacles.forEach((o) => {
 
@@ -3871,18 +5120,23 @@ function activateVoidBlast() {
 
   obstacles = [];
 
-  setTimeout(() => {
-    voidBlastActive = false;
-    voidBlastCooldownEndTime = Date.now() + 5000;
-    voidTimer.textContent = "COOLING DOWN: 5s";
-  }, 650);
+  /* END ACTIVE STATE */
 
   setTimeout(() => {
+
+    voidBlastActive = false;
+
+  }, 3000);
+
+  /* END COOLDOWN */
+
+  setTimeout(() => {
+
     voidBlastCooldown = false;
     voidBlastReady = true;
-    voidTimer.textContent =
-      "READY";
-  }, 5650);
+    voidTimer.textContent = "READY";
+
+  }, 8000);
 }
 
 function activatePhantomShift() {
@@ -4107,6 +5361,7 @@ function handleGameOver() {
   }
 
   gameRunning = false;
+  clearHeldKeys();
 
 /* CLEAR ALL ACTIVE POWERUPS */
 
@@ -4160,6 +5415,10 @@ localStorage.setItem(
   "neonChaosDeaths",
   totalDeaths
 );
+
+if (typeof window.uploadDeaths === "function") {
+  void window.uploadDeaths(totalDeaths);
+}
 
 totalDeathsEl.textContent =
   totalDeaths;
@@ -4291,7 +5550,7 @@ skipReviveBtn && skipReviveBtn.addEventListener("click", finishGameOver);
 
 /* RESTART */
 
-function restartChaos() {
+function restartChaos(startImmediately = true) {
   if (window.neonChaosModerationBlocked === true) return;
   if (restartBtn) restartBtn.blur();
   if (pauseRestartBtn) pauseRestartBtn.blur();
@@ -4306,11 +5565,42 @@ function restartChaos() {
   powerUps.forEach((p) => p.remove());
   coins.forEach((c) => c.remove());
   moneyBags.forEach((b) => b.remove());
+  playerBullets.forEach((bullet) => bullet.remove());
+  bossProjectiles.forEach((projectile) => projectile.remove());
 
   obstacles = [];
   powerUps = [];
   coins = [];
   moneyBags = [];
+  playerBullets = [];
+  bossProjectiles = [];
+
+  bossPhase = "normal";
+  nextBossScore = 500;
+  nextBossScoreGap = 500;
+  bossesDefeatedThisRun = 0;
+  bossIsFinal = false;
+  bossHealth = 0;
+  bossMaxHealth = 0;
+  bossFightElapsed = 0;
+  bossMoveElapsed = 0;
+  bossAttackCooldown = 0;
+  bossTelegraphRemaining = 0;
+  bossShotCooldown = 0;
+  bossWarningRemaining = 0;
+  bossVictoryRemaining = 0;
+  bossGraceRemaining = 0;
+  bossBurstDamage = 0;
+  bossBurstStartedAt = 0;
+  bossEntity.hidden = true;
+  bossEntity.classList.remove("boss-telegraph", "boss-enraged");
+  bossHud.hidden = true;
+  bossWarning.hidden = true;
+  bossAttackWarning.hidden = true;
+  bossVictoryBanner.hidden = true;
+  mobileFireBtn.hidden = true;
+  gameContainer.classList.remove("boss-phase", "boss-camera", "boss-camera-final");
+  clearHeldKeys();
 
   score = 0;
   scoreEl.textContent = score;
@@ -4333,13 +5623,14 @@ function restartChaos() {
   celestialCooldown = false;
 
   voidBlastActive = false;
+  voidBlastEndTime = 0;
   phantomShiftActive = false;
   celestialSurgeActive = false;
 
   player.classList.remove("shielded", "multiplier", "gummy-boost");
   shieldDamageTaken = false;
 
-  gameRunning = true;
+  gameRunning = startImmediately;
   paused = false;
   gameOverScreen.classList.remove("final-state");
   gameOverScreen.classList.remove("show");
@@ -4349,7 +5640,7 @@ function restartChaos() {
   lastTime = performance.now();
 
   if (equippedSkin === "void") {
-    rollResult.textContent = "Press SPACE to fire a VOID BLAST";
+    rollResult.textContent = `Press ${formatControlCode(controlBindings.ability)} to fire a VOID BLAST`;
     resetRollResult();
   }
 
@@ -4509,6 +5800,10 @@ function performReset() {
 
   ownedSkins = [];
   equippedSkin = "default";
+  customSkinSlots = [];
+  ownedCustomAccessories = [];
+  activeCustomSkinSlot = 0;
+  customSkinDraft = null;
   ownedTrails = ["off"];
   equippedTrail = "off";
   bestScore = 0;
@@ -4704,7 +5999,7 @@ if (!ownsVerifiedRareSkin("void")) {
 
   availableRareSkins.push({
     skin: "void",
-    chance: 0.003
+    chance: 0.03
   });
 }
 
@@ -4712,7 +6007,7 @@ if (!ownsVerifiedRareSkin("phantom")) {
 
   availableRareSkins.push({
     skin: "phantom",
-    chance: 0.001
+    chance: 0.01
   });
 }
 
@@ -4720,7 +6015,7 @@ if (!ownsVerifiedRareSkin("celestial")) {
 
   availableRareSkins.push({
     skin: "celestial",
-    chance: 0.002
+    chance: 0.02
   });
 }
 
@@ -4969,6 +6264,38 @@ if (reducedEffectsToggle) {
   });
 }
 
+if (highContrastToggle) {
+  highContrastToggle.checked = highContrast;
+  highContrastToggle.addEventListener("change", () => {
+    highContrast = highContrastToggle.checked;
+    document.body.dataset.highContrast = String(highContrast);
+    saveSetting("neonChaosHighContrast", highContrast);
+  });
+}
+
+updateControlBindingButtons();
+controlBindingButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.controlBinding;
+    if (pendingControlBinding === action) {
+      cancelControlBinding("Control change cancelled.");
+      return;
+    }
+
+    pendingControlBinding = action;
+    updateControlBindingButtons();
+    if (controlBindingStatus) {
+      controlBindingStatus.textContent = `Press a key for ${action}, or Escape to cancel.`;
+    }
+  });
+});
+
+resetControlBindingsBtn && resetControlBindingsBtn.addEventListener("click", () => {
+  controlBindings = { ...DEFAULT_CONTROL_BINDINGS };
+  saveSetting(CONTROL_BINDINGS_KEY, JSON.stringify(controlBindings));
+  cancelControlBinding("Keyboard controls restored to defaults.");
+});
+
 /* HOME SCREEN */
 
 updateHomeStats();
@@ -5016,6 +6343,10 @@ startGameBtn.addEventListener(
       console.log("Fullscreen blocked");
     }
 
+    const changingWorld = activeWorldId !== selectedWorldId;
+    applyWorldAppearance(selectedWorldId);
+    if (changingWorld) restartChaos(false);
+
     homeScreen.classList.add(
       "fade-out"
     );
@@ -5024,6 +6355,7 @@ startGameBtn.addEventListener(
 
       homeScreen.style.display =
         "none";
+      document.body.classList.add("world-screen-active");
 
       gameRunning = true;
       paused = false;
@@ -5369,6 +6701,7 @@ if (homeBtn) {
 
       homeScreen.style.display =
         "flex";
+      document.body.classList.remove("world-screen-active");
 
       homeScreen.classList.remove(
         "fade-out"
@@ -5394,9 +6727,327 @@ function emitPlayerTrail(timestamp) {
   particle.style.setProperty("--trail-color", getTrailColorForSkin());
   particle.style.left = `${player.offsetLeft + player.offsetWidth / 2 - lastTrailDirection * 9}px`;
   particle.style.top = `${player.offsetTop + player.offsetHeight / 2}px`;
-  gameContainer.appendChild(particle);
+  gameWorld.appendChild(particle);
   particle.addEventListener("animationend", () => particle.remove(), { once: true });
   lastTrailParticleTime = timestamp;
+}
+
+function updateBossHealthUI() {
+  const healthPercent = bossMaxHealth > 0
+    ? Math.max(0, (bossHealth / bossMaxHealth) * 100)
+    : 0;
+  bossHealthFill.style.width = `${healthPercent}%`;
+  bossHealthText.textContent = `${Math.ceil(bossHealth)} / ${bossMaxHealth}`;
+  bossHealthTrack.setAttribute("aria-valuemax", String(bossMaxHealth));
+  bossHealthTrack.setAttribute("aria-valuenow", String(Math.ceil(bossHealth)));
+}
+
+function clearFallingObjects() {
+  [obstacles, powerUps, coins, moneyBags].forEach((items) => {
+    items.forEach((item) => item.remove());
+    items.length = 0;
+  });
+}
+
+function startBossWarning() {
+  const world = getWorldById(activeWorldId);
+  bossIsFinal = activeWorldId === "glitch-zone" && !campaignCompleted;
+  bossPhase = "warning";
+  bossWarningRemaining = 2000;
+  clearFallingObjects();
+  bossWarningTitle.textContent = bossIsFinal ? "FINAL BOSS APPROACHING" : `${world.guardian} APPROACHING`;
+  bossWarningMessage.textContent = bossIsFinal
+    ? "The Glitch Overlord is charging. Prepare for a multi-phase fight."
+    : `${world.guardian} detected. Prepare to dodge.`;
+  bossWarning.hidden = false;
+  gameContainer.classList.add("boss-phase", "boss-camera");
+  if (bossIsFinal) gameContainer.classList.add("boss-camera-final");
+  showToast(`${world.guardian} incoming!`, 2000);
+}
+
+function beginBossFight() {
+  bossPhase = "fight";
+  bossesDefeatedThisRun++;
+  const world = getWorldById(activeWorldId);
+  bossMaxHealth = bossIsFinal
+    ? 260 + (bossesDefeatedThisRun - 1) * 20
+    : 100 + (bossesDefeatedThisRun - 1) * 20;
+  bossHealth = bossMaxHealth;
+  bossFightElapsed = 0;
+  bossMoveElapsed = 0;
+  bossAttackCooldown = bossIsFinal ? 1000 : 900;
+  bossTelegraphRemaining = 0;
+  bossShotCooldown = 0;
+  bossBurstDamage = 0;
+  bossBurstStartedAt = 0;
+  bossGraceRemaining = 0;
+
+  clearFallingObjects();
+  playerBullets.forEach((bullet) => bullet.remove());
+  bossProjectiles.forEach((projectile) => projectile.remove());
+  playerBullets = [];
+  bossProjectiles = [];
+
+  bossEntity.hidden = false;
+  bossEntity.textContent = world.bossIcon;
+  bossEntity.setAttribute("aria-label", world.guardian);
+  bossEntity.classList.remove("boss-telegraph", "boss-enraged");
+  bossNameEl.textContent = bossIsFinal ? "GLITCH OVERLORD · PHASE I" : world.guardian;
+  bossHud.hidden = false;
+  bossWarning.hidden = true;
+  bossAttackWarning.hidden = true;
+  bossVictoryBanner.hidden = true;
+  mobileFireBtn.hidden = false;
+  gameContainer.classList.add("boss-phase", "boss-camera");
+  if (bossIsFinal) gameContainer.classList.add("boss-camera-final");
+  keys.fire = false;
+
+  bossEntity.style.top = "94px";
+  bossEntity.style.left = `${(gameContainer.clientWidth - bossEntity.offsetWidth) / 2}px`;
+  updateBossHealthUI();
+  showToast(
+    bossIsFinal
+      ? `Final boss! Hold ${formatControlCode(controlBindings.fire)} to fire; use ${formatControlCode(controlBindings.ability)} to evade its phases.`
+      : `Hold ${formatControlCode(controlBindings.fire)} to fire. ${formatControlCode(controlBindings.ability)} activates your ability.`,
+    3500
+  );
+}
+
+function awardBossBurstCoins(amount) {
+  coinCount += amount;
+  coinsInCurrentRun += amount;
+  authState.coins = coinCount;
+  coinCountEl.textContent = String(coinCount);
+  localStorage.setItem("neonChaosCoins", String(coinCount));
+  if (coinsInCurrentRun >= 500) {
+    unlockAchievement("money_machine");
+  }
+  saveGame();
+  showToast(`Fast damage! +${amount} coins`, 2200);
+}
+
+function damageBoss(amount) {
+  bossHealth = Math.max(0, bossHealth - amount);
+  updateBossHealthUI();
+
+  if (bossBurstDamage > 0 && bossFightElapsed - bossBurstStartedAt > 2000) {
+    bossBurstDamage = 0;
+  }
+  if (bossBurstDamage === 0) {
+    bossBurstStartedAt = bossFightElapsed;
+  }
+  bossBurstDamage += amount;
+
+  const burstThreshold = bossMaxHealth * 0.2;
+  if (bossBurstDamage >= burstThreshold) {
+    const burstDuration = bossFightElapsed - bossBurstStartedAt;
+    if (burstDuration <= 2000) {
+      awardBossBurstCoins(burstDuration <= 1000 ? 60 : 40);
+    }
+    bossBurstDamage = 0;
+  }
+
+  if (bossHealth <= 0) {
+    finishBossFight();
+  }
+}
+
+function finishBossFight() {
+  bossPhase = "victory";
+  bossVictoryRemaining = 1800;
+  nextBossScore += nextBossScoreGap;
+  if (bossesDefeatedThisRun === 1) {
+    nextBossScoreGap = 1000;
+  } else if (bossesDefeatedThisRun === 2) {
+    nextBossScoreGap = 1000;
+  } else if (bossesDefeatedThisRun === 3) {
+    nextBossScoreGap = 1500;
+  } else {
+    nextBossScoreGap += 500;
+  }
+  bossEntity.hidden = true;
+  bossEntity.classList.remove("boss-telegraph", "boss-enraged");
+  bossHud.hidden = true;
+  bossAttackWarning.hidden = true;
+  bossVictoryBanner.hidden = false;
+  bossVictoryTitle.textContent = bossIsFinal ? "FINAL BOSS DEFEATED!" : `${getWorldById(activeWorldId).guardian} DEFEATED!`;
+  mobileFireBtn.hidden = true;
+  gameContainer.classList.remove("boss-phase");
+
+  playerBullets.forEach((bullet) => bullet.remove());
+  bossProjectiles.forEach((projectile) => projectile.remove());
+  playerBullets = [];
+  bossProjectiles = [];
+
+  const worldIndex = WORLDS.findIndex((world) => world.id === activeWorldId);
+  let progressionReward = "";
+  if (bossIsFinal) {
+    campaignCompleted = true;
+    saveSetting(CAMPAIGN_COMPLETE_KEY, "true");
+    progressionReward = "Campaign cleared!";
+  } else if (worldIndex === unlockedWorldIndex && unlockedWorldIndex < WORLDS.length - 1) {
+    unlockedWorldIndex++;
+    saveSetting(WORLD_UNLOCK_KEY, String(unlockedWorldIndex));
+    progressionReward = `${WORLDS[unlockedWorldIndex].title} unlocked!`;
+  }
+  updateWorldSelectionUI();
+
+  if (changeGems(20)) {
+    showToast(`Boss defeated! +20 gems${progressionReward ? ` · ${progressionReward}` : ""}`, 3500);
+  } else {
+    console.error("Could not award the boss gem reward.");
+  }
+  playSoundEffect("coin");
+}
+
+function firePlayerBullet() {
+  const bullet = document.createElement("div");
+  bullet.className = "player-bullet";
+  bullet.style.left = `${player.offsetLeft + player.offsetWidth / 2 - 4}px`;
+  bullet.style.top = `${player.offsetTop - 18}px`;
+  gameWorld.appendChild(bullet);
+  playerBullets.push(bullet);
+}
+
+function fireBossProjectile(spread = 0) {
+  const projectile = document.createElement("div");
+  projectile.classList.add(
+    "obstacle",
+    "boss-projectile",
+    `boss-projectile--${activeWorldId}`
+  );
+  projectile.style.width = "26px";
+  projectile.style.height = "26px";
+
+  const startX = bossEntity.offsetLeft + bossEntity.offsetWidth / 2 - 13;
+  const startY = bossEntity.offsetTop + bossEntity.offsetHeight - 4;
+  const targetX = player.offsetLeft + player.offsetWidth / 2;
+  const targetY = player.offsetTop + player.offsetHeight / 2;
+  const deltaX = targetX + spread - (startX + 13);
+  const deltaY = targetY - (startY + 13);
+  const distance = Math.hypot(deltaX, deltaY) || 1;
+  const speed = 3.8 + Math.min((bossesDefeatedThisRun - 1) * 0.35, 2.5);
+
+  projectile.style.left = `${startX}px`;
+  projectile.style.top = `${startY}px`;
+  projectile.dataset.vx = String((deltaX / distance) * speed);
+  projectile.dataset.vy = String((deltaY / distance) * speed);
+  gameWorld.appendChild(projectile);
+  bossProjectiles.push(projectile);
+}
+
+function updateBossProjectiles(delta) {
+  const width = gameContainer.clientWidth;
+  const height = gameContainer.clientHeight;
+
+  for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+    const projectile = bossProjectiles[i];
+    const left = parseFloat(projectile.style.left) +
+      parseFloat(projectile.dataset.vx) * (delta / 16.67);
+    const top = parseFloat(projectile.style.top) +
+      parseFloat(projectile.dataset.vy) * (delta / 16.67);
+    projectile.style.left = `${left}px`;
+    projectile.style.top = `${top}px`;
+
+    if (left < -40 || left > width + 40 || top < -40 || top > height + 40) {
+      projectile.remove();
+      bossProjectiles.splice(i, 1);
+      continue;
+    }
+    if (Date.now() < reviveInvulnerableUntil) continue;
+
+    if (!checkCollision(player, projectile) && !checkCollision(playerWrap, projectile)) {
+      continue;
+    }
+    if (phantomShiftActive) {
+      projectile.remove();
+      bossProjectiles.splice(i, 1);
+      continue;
+    }
+    if (shieldStacks > 0) {
+      shieldStacks--;
+      shieldDamageTaken = true;
+      lastHitTime = Date.now();
+      updateShieldIndicator();
+      if (shieldStacks === 0) shieldActive = false;
+      projectile.remove();
+      bossProjectiles.splice(i, 1);
+      continue;
+    }
+
+    handleGameOver();
+    return;
+  }
+}
+
+function updateBoss(delta) {
+  bossFightElapsed += delta;
+  bossMoveElapsed += delta;
+
+  const bossEnraged = bossIsFinal && bossHealth <= bossMaxHealth / 2;
+  bossEntity.classList.toggle("boss-enraged", bossEnraged);
+  if (bossIsFinal) {
+    bossNameEl.textContent = bossEnraged
+      ? "GLITCH OVERLORD · PHASE II"
+      : "GLITCH OVERLORD · PHASE I";
+  }
+
+  const bossRange = Math.max(0, (gameContainer.clientWidth - bossEntity.offsetWidth) / 2 - 24);
+  const bossLeft = (gameContainer.clientWidth - bossEntity.offsetWidth) / 2 +
+    Math.sin(bossMoveElapsed / 1100) * bossRange;
+  bossEntity.style.left = `${bossLeft}px`;
+
+  bossShotCooldown -= delta;
+  if (keys.fire && bossShotCooldown <= 0) {
+    firePlayerBullet();
+    bossShotCooldown = 220;
+  }
+
+  for (let i = playerBullets.length - 1; i >= 0; i--) {
+    const bullet = playerBullets[i];
+    const top = parseFloat(bullet.style.top) - 10 * (delta / 16.67);
+    bullet.style.top = `${top}px`;
+    if (top < -24) {
+      bullet.remove();
+      playerBullets.splice(i, 1);
+      continue;
+    }
+    if (checkCollision(bullet, bossEntity)) {
+      bullet.remove();
+      playerBullets.splice(i, 1);
+      damageBoss(10);
+      if (bossPhase !== "fight") return;
+    }
+  }
+
+  if (bossIsFinal) {
+    if (bossTelegraphRemaining > 0) {
+      bossTelegraphRemaining -= delta;
+      if (bossTelegraphRemaining <= 0) {
+        bossEntity.classList.remove("boss-telegraph");
+        bossAttackWarning.hidden = true;
+        fireBossProjectile(-84);
+        fireBossProjectile(0);
+        fireBossProjectile(84);
+        bossAttackCooldown = bossEnraged ? 950 : 1450;
+      }
+    } else {
+      bossAttackCooldown -= delta;
+      if (bossAttackCooldown <= 0) {
+        bossTelegraphRemaining = bossEnraged ? 550 : 800;
+        bossEntity.classList.add("boss-telegraph");
+        bossAttackWarning.textContent = bossEnraged ? "PHASE II ATTACK — DODGE!" : "FINAL BOSS ATTACK — DODGE!";
+        bossAttackWarning.hidden = false;
+      }
+    }
+  } else {
+    bossAttackCooldown -= delta;
+    if (bossAttackCooldown <= 0) {
+      fireBossProjectile();
+      bossAttackCooldown = Math.max(900, 1700 - (bossesDefeatedThisRun - 1) * 100);
+    }
+  }
+  updateBossProjectiles(delta);
 }
 
 function gameLoop(timestamp) {
@@ -5405,12 +7056,13 @@ function gameLoop(timestamp) {
     lastTime = timestamp;
   }
 
-  const delta =
-  Math.min(timestamp - lastTime, 16.67);
+  const frameElapsed = Math.max(0, timestamp - lastTime);
+  const delta = Math.min(frameElapsed, 16.67);
 
   lastTime = timestamp;
 
   if (gameRunning && !tabHidden) {
+
 if (
   typeof runAntiCheat !== "function"
 ) {
@@ -5497,7 +7149,11 @@ if (equippedSkin === "void") {
 
   if (voidBlastActive) {
 
-    voidTimer.textContent = "BOOM!";
+    voidTimer.textContent =
+      "ACTIVE: " +
+      Math.ceil(
+        (voidBlastEndTime - now) / 1000
+      ) + "s";
 
   }
 
@@ -5606,78 +7262,106 @@ if (equippedSkin === "celestial") {
 
     updatePlayer();
     emitPlayerTrail(timestamp);
-    updateObstacles(delta);
-    updatePowerUps(delta);
-    updateCoins(delta);
-    updateMoneyBags(delta);
 
-    let gain = getScoreGain(delta);
-    
-    if (multiplierActive) {
-      gain *= 2;
-    }
+    if (bossPhase === "warning") {
+      bossWarningRemaining -= delta;
+      if (bossWarningRemaining <= 0) beginBossFight();
+    } else if (bossPhase === "fight") {
+      updateBoss(delta);
+    } else if (bossPhase === "victory") {
+      bossVictoryRemaining -= delta;
+      if (bossVictoryRemaining <= 0) {
+        bossVictoryBanner.hidden = true;
+        bossPhase = "normal";
+        bossGraceRemaining = 3000;
+        lastSpawn = timestamp;
+        bossIsFinal = false;
+        gameContainer.classList.remove("boss-phase", "boss-camera", "boss-camera-final");
+      }
+    } else {
+      bossGraceRemaining = Math.max(0, bossGraceRemaining - delta);
+      updateObstacles(delta);
+      updatePowerUps(delta);
+      updateCoins(delta);
+      updateMoneyBags(delta);
 
-    if (tripleActive) {
-      gain *= 3;
-    }
+      let gain = getScoreGain(delta);
 
-    if (gummyBoostActive) {
-      gain *= 2;
-    }
+      if (multiplierActive) {
+        gain *= 2;
+      }
 
-    score += gain;
-    scoreEl.textContent =
-      Math.floor(score);
+      if (tripleActive) {
+        gain *= 3;
+      }
 
-    if (score > getSpeedThreshold(speedLevel)) {
-      speedLevel++;
-      checkAchievements();
-      speedLevelEl.textContent =
-        speedLevel;
+      if (gummyBoostActive) {
+        gain *= 2;
+      }
+
+      score += gain;
+      scoreEl.textContent = Math.floor(score);
+
+      if (score > getSpeedThreshold(speedLevel)) {
+        speedLevel++;
+        checkAchievements();
+        speedLevelEl.textContent = speedLevel;
 
         if (speedLevel > highestSpeed) {
           highestSpeed = speedLevel;
           authState.highestSpeed = highestSpeed;
-          localStorage.setItem(
-            "neonChaosHighestSpeed",
-            highestSpeed
-          );
-          highestSpeedEl.textContent =
-            highestSpeed;
+          localStorage.setItem("neonChaosHighestSpeed", highestSpeed);
+          highestSpeedEl.textContent = highestSpeed;
         }
 
-      spawnInterval =
-        Math.max(
-          200,
-          spawnInterval - 60
-        );
-    }
-
-    const effectiveSpawnInterval = (chaosMode ? spawnInterval * 0.5 : spawnInterval) * (slowActive ? 5 : 1);
-    if (timestamp - lastSpawn > effectiveSpawnInterval) {
-      spawnObstacle();
-      lastSpawn = timestamp;
-    }
-
-    if (timestamp - lastPowerUp > (chaosMode ? powerUpInterval * 0.7 : powerUpInterval)) {
-      spawnPowerUp();
-      lastPowerUp = timestamp;
-    }
-
-    const currentCoinInterval =
-        (equippedSkin === "celestial" && celestialSurgeActive)
-          ? 1000   // 1000 = 1s
-          : getCoinSpawnInterval();
-
-
-      if (timestamp - lastCoin > (chaosMode ? currentCoinInterval * 0.7 : currentCoinInterval)) {
-      spawnCoin();
-
-      if (Math.random() < 0.05) {
-        spawnMoneyBag();
+        spawnInterval = Math.max(350, spawnInterval - 30);
       }
 
-      lastCoin = timestamp;
+      if (score >= nextBossScore) {
+        startBossWarning();
+      }
+
+      if (bossPhase === "normal") {
+        const effectiveSpawnInterval =
+          (chaosMode ? spawnInterval * 0.5 : spawnInterval) * (slowActive ? 5 : 1);
+        const maxActiveObstacles = Math.max(2, 7 - Math.floor((speedLevel - 1) / 5));
+        if (
+          bossGraceRemaining <= 0 &&
+          !voidBlastActive &&
+          obstacles.length < maxActiveObstacles &&
+          timestamp - lastSpawn > effectiveSpawnInterval
+        ) {
+          spawnObstacle();
+          lastSpawn = timestamp;
+        }
+
+        if (timestamp - lastPowerUp > (chaosMode ? powerUpInterval * 0.7 : powerUpInterval)) {
+          spawnPowerUp();
+          lastPowerUp = timestamp;
+        }
+
+        const currentCoinInterval =
+          equippedSkin === "celestial" && celestialSurgeActive
+            ? 1000
+            : getCoinSpawnInterval();
+
+        if (timestamp - lastCoin > (chaosMode ? currentCoinInterval * 0.7 : currentCoinInterval)) {
+          if (activeWorldId === "neon-city" && Math.random() < 0.7) {
+            const trailX = Math.random() * (gameContainer.clientWidth - 22);
+            for (let index = 0; index < 4; index++) {
+              spawnCoin(trailX + (index % 2) * 18, -40 - index * 62);
+            }
+          } else {
+            spawnCoin();
+          }
+
+          if (Math.random() < 0.05) {
+            spawnMoneyBag();
+          }
+
+          lastCoin = timestamp;
+        }
+      }
     }
   }
 

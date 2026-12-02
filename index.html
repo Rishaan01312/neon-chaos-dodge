@@ -161,7 +161,15 @@
 
       <!-- GAME CONTAINER -->
 
-      <div id="game-container">
+      <div id="game-container" data-world="neon-city">
+
+        <div id="game-world">
+          <div id="boss-entity" class="boss-entity" role="img" aria-label="World boss" hidden>👾</div>
+          <div id="player">
+            <div id="player-custom-layer" aria-hidden="true"></div>
+          </div>
+          <div id="player-wrap"></div>
+        </div>
 
         <!-- HUD -->
 
@@ -189,14 +197,35 @@
 
         </div>
 
-        <!-- PLAYER -->
+        <div id="boss-hud" class="boss-hud" hidden>
+          <div class="boss-hud-heading">
+            <span id="boss-name">CITY GUARDIAN</span>
+            <span id="boss-health-text">100 / 100</span>
+          </div>
+          <div id="boss-health-track" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div id="boss-health-fill"></div>
+          </div>
+        </div>
 
-        <div id="player"></div>
-        <div id="player-wrap"></div>
+        <div id="boss-warning" class="boss-warning" role="alert" hidden>
+          <strong id="boss-warning-title">BOSS APPROACHING</strong>
+          <span id="boss-warning-message">Prepare to dodge</span>
+        </div>
+
+        <div id="boss-attack-warning" class="boss-attack-warning" role="status" hidden>
+          ATTACK CHARGING
+        </div>
+
+        <button id="mobile-fire-btn" type="button" aria-label="Fire at the boss" hidden>FIRE</button>
 
         <button id="mobile-ability-btn" type="button" disabled aria-label="Equip an ability skin to use an ability">
           ⚡ NO ABILITY
         </button>
+
+        <div id="boss-victory" class="boss-victory" role="status" hidden>
+          <strong id="boss-victory-title">BOSS DEFEATED!</strong>
+          <span>+20 gems</span>
+        </div>
 
         <!-- FLASH -->
 
@@ -338,6 +367,8 @@
           to move.
           <br>
           Survive as long as you can.
+          <br>
+          Reassign keyboard controls in Settings.
         </p>
 
         <div id="control-buttons">
@@ -351,20 +382,530 @@
 
       </div>
 
-      <!-- SHOP -->
+      <!-- LOADOUT -->
 
-      <div id="shop">
+      <div id="loadout-card">
 
-        <h2>
-          SHOP
-        </h2>
+        <h2>LOADOUT</h2>
 
-        <p>
-          Click a skin to buy or equip.
-        </p>
+        <div class="loadout-preview">
+          <div id="loadout-skin-swatch" class="loadout-skin-swatch" aria-hidden="true"></div>
+          <div class="loadout-details">
+            <div class="loadout-row">
+              <span class="loadout-label">Skin</span>
+              <span id="loadout-skin" class="loadout-value">Default</span>
+            </div>
+            <div class="loadout-row">
+              <span class="loadout-label">Trail</span>
+              <span id="loadout-trail" class="loadout-value">No Trail</span>
+            </div>
+            <div class="loadout-row" id="loadout-ability-row">
+              <span class="loadout-label">Ability</span>
+              <span id="loadout-ability" class="loadout-value">None</span>
+            </div>
+          </div>
+        </div>
 
-        <!-- SKINS -->
+        <div class="loadout-actions">
+          <button id="shop-open-btn" class="shop-open-btn" type="button">Open Shop</button>
+        </div>
 
+      </div>
+
+      <section id="deaths-leaderboard-card" class="deaths-leaderboard-card" aria-labelledby="deaths-leaderboard-title">
+        <div class="deaths-leaderboard-header">
+          <h2 id="deaths-leaderboard-title">DEATHS LEADERBOARD</h2>
+          <span class="deaths-leaderboard-live" aria-label="Refreshes automatically">LIVE</span>
+        </div>
+        <p class="deaths-leaderboard-caption">Most total deaths · refreshes every 30 seconds</p>
+        <p id="deaths-leaderboard-status" class="deaths-leaderboard-status" role="status" aria-live="polite">Loading global standings...</p>
+        <ol id="deaths-leaderboard-list" class="deaths-leaderboard-list" aria-label="Top players by total deaths"></ol>
+      </section>
+
+      <div id="dev-mode-status-card" class="dev-mode-status-card hidden" aria-live="polite">
+        <div id="dev-mode-status-title" class="dev-mode-status-title">Developer Mode</div>
+        <div id="dev-mode-status-detail" class="dev-mode-status-detail"></div>
+        <div id="dev-mode-status-feedback" class="dev-mode-status-feedback" aria-live="polite"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- RESET OVERLAY -->
+
+  <div
+    id="reset-overlay"
+    class="reset-overlay"
+  >
+
+    <div class="reset-card">
+
+      <h3>
+        Reset all progress?
+      </h3>
+
+      <p>
+        This will erase EVERYTHING including your prestige tokens.
+      </p>
+
+      <p class="reset-instruction">
+
+        Type
+        <strong>RESET</strong>
+        below to confirm.
+
+      </p>
+
+      <input
+        id="reset-confirm-input"
+        type="text"
+        placeholder="Type RESET"
+        maxlength="5"
+        autocomplete="off"
+      />
+
+      <div class="reset-actions">
+
+        <button id="cancel-reset-btn" class="ghost-btn">Cancel</button>
+
+        <button id="confirm-reset-btn" class="danger-btn">Confirm reset</button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+ <!-- INFO OVERLAY -->
+
+<div id="info-overlay" class="reset-overlay" aria-hidden="true">
+  <div class="reset-card info-card info-landscape" role="dialog" aria-modal="true" aria-labelledby="info-title">
+    <div class="info-guide-header">
+      <div>
+        <p class="info-guide-kicker">QUICK FIELD GUIDE</p>
+        <h3 id="info-title">MORE INFO</h3>
+      </div>
+      <p class="info-guide-intro">Run smarter, earn rewards, and make the most of every unlock.</p>
+    </div>
+
+    <div class="info-sections info-grid">
+      <section class="info-column">
+        <h4><span class="info-section-number">01</span> Run Basics</h4>
+        <ul>
+          <li>Move with <strong>A / D</strong> or the arrow keys. You can change your primary keyboard controls in Settings.</li>
+          <li>Dodge obstacles and collect coins. Your score increases the game speed as you survive.</li>
+          <li>The maximum number of falling obstacles decreases as speed rises to keep later runs challenging but fair.</li>
+          <li>A collision ends the run unless a shield or an active ability protects you.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">02</span> Worlds &amp; Progression</h4>
+        <ul>
+          <li>Choose an unlocked world from the map before a new run. Defeat its guardian at 500 points to unlock the next world.</li>
+          <li><strong>Neon City:</strong> collect coin trails. <strong>Circuit Foundry:</strong> dodge drifting conveyor orbs.</li>
+          <li><strong>Glitch Zone:</strong> avoid phase-shifting hazards and face the final boss.</li>
+          <li>World progress is saved, and unlocked worlds can be replayed. World visuals do not change your equipped skin.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">03</span> Boss Battles</h4>
+        <ul>
+          <li>Your bosses appear at <strong>500, 1,000, 2,000, and 3,000 points</strong>. From then on, gaps increase by 500 points: 4,500, 6,500, 9,000, and onward.</li>
+          <li>Watch for the arrival warning. Your score and normal obstacles pause during the fight. Hold your configured Fire key (<strong>Q</strong> by default) or the mobile <strong>FIRE</strong> button to shoot.</li>
+          <li>Watch the boss health bar and dodge its aimed rainbow orbs. Your configured Ability key (<strong>Space</strong> by default) still works, and shields can absorb an orb hit.</li>
+          <li>Deal at least 20% of the boss's health within 2 seconds for <strong>40 coins</strong>, or within 1 second for <strong>60 coins</strong>.</li>
+          <li>Defeat a boss for <strong>20 gems</strong>. The Glitch Zone's final boss has multiple attack phases and a zoomed-out camera view.</li>
+          <li>After the victory screen, obstacles stay away for 3 seconds; later bosses have more health.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">04</span> Power-Ups</h4>
+        <ul>
+          <li><strong>Shield:</strong> stores a charge that absorbs one obstacle hit. Charges stack.</li>
+          <li><strong>Slow Time:</strong> slows hazards and gives you more room to react.</li>
+          <li><strong>×2 / ×3:</strong> multiplies score and coin gains while active.</li>
+          <li>Collect another timed power-up of the same type to extend its effect.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">05</span> Skins &amp; Abilities</h4>
+        <ul>
+          <li>Buy standard skins with coins. The <strong>15-coin roll</strong> can unlock Void (3%), Celestial (2%), or Phantom (1%).</li>
+          <li>While using an ability skin, press your configured Ability key (<strong>Space</strong> by default) during a run to activate its power.</li>
+          <li><strong>Gummy:</strong> doubles score for 10 seconds. <strong>Void:</strong> instantly clears visible obstacles without affecting coins or power-ups.</li>
+          <li><strong>Phantom:</strong> passes through obstacles for 10 seconds. <strong>Celestial:</strong> pulls coins toward you for 10 seconds.</li>
+          <li>Abilities have cooldowns. Their timers appear above the game window.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">06</span> Trails &amp; Style</h4>
+        <ul>
+          <li>Open <strong>Trail Shop</strong> to equip no trail or buy Spark (100 coins), Comet (200), and Orbit (350).</li>
+          <li>Trails follow you while moving, and their colour matches your equipped skin.</li>
+          <li>Choose a theme and adjust music and sound effects, movement sensitivity, graphics quality, reduced effects, or Chaos Mode in Settings.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">07</span> Goals &amp; Records</h4>
+        <ul>
+          <li>Complete the daily set to claim <strong>3 gems</strong>. Spend 5 gems to revive within 5 seconds of a run ending; each revive in that run costs 5 more gems.</li>
+          <li>Achievements track milestones. Difficult achievements marked <strong>EXTREME</strong> also award gems.</li>
+          <li>Your best score can be submitted to the global leaderboard. The top three monthly scores earn 100, 55, and 30 gems.</li>
+          <li>Check the Update Log for recent additions and changes.</li>
+        </ul>
+      </section>
+
+      <section class="info-column">
+        <h4><span class="info-section-number">08</span> Prestige &amp; Chaos</h4>
+        <ul>
+          <li><strong>Chaos Mode</strong> makes hazards faster and more frequent, while increasing score gain.</li>
+          <li><strong>Prestige</strong> resets progress when its requirements are met and awards tokens for permanent shop boosts.</li>
+          <li><strong>Hard Reset</strong> erases all progress, including prestige tokens.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="reset-actions info-guide-actions">
+      <button id="close-info-btn" class="ghost-btn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CREDITS AND INFO OVERLAY (SEPARATE) -->
+<div
+  id="dev-overlay"
+  class="reset-overlay"
+>
+  <div class="reset-card info-card developer-credits">
+
+    <h3>
+      CREDITS AND INFO
+    </h3>
+
+    <div class="info-sections">
+
+      <div class="info-block">
+        <h4>Game Credits & Info</h4>
+        <p><strong>Game by:</strong> Rishaan Chetty</p>
+        <p><strong>Engine:</strong> HTML / CSS / JavaScript</p>
+        <p><strong>Started:</strong> January 16 2026</p>
+        <p><strong>Finished:</strong> Always Updating!</p>
+        <p><strong>Total dev time:</strong> ~297 hours</p>
+        <p><strong>Code written:</strong> ~17,900 lines across HTML, CSS, and JavaScript</p>
+        <p><strong>Bugs fixed:</strong> ~342</p>
+        <p><strong>Bugs caused by fixing other bugs:</strong> ~365</p>
+        <p><strong>Hours lost to one dumb semicolon:</strong> 11 hours</p>
+        <p><strong>Times the game broke at 10 PM:</strong> 6</p>
+      </div>
+
+    </div>
+
+    <div class="reset-actions">
+
+      <button
+        id="close-dev-btn"
+        class="ghost-btn"
+      >
+        Close
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ACHIEVEMENTS OVERLAY -->
+
+<div id="achievements-overlay">
+
+  <div id="achievements-panel">
+
+    <div class="achievements-header">
+
+      <h2>ACHIEVEMENTS</h2>
+
+      <button id="close-achievements-btn">✕</button>
+
+    </div>
+
+    <div id="achievement-progress-wrapper">
+
+      <div id="achievement-progress-bar">
+        <div id="achievement-progress-fill"></div>
+      </div>
+
+      <div id="achievement-progress-text">
+        0% Complete
+      </div>
+    </div>
+
+    <div id="achievements-list">
+
+      <!-- ACHIEVEMENTS INSERTED BY JS -->
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- HOME SCREEN -->
+
+<div id="home-screen">
+
+  <div id="home-content">
+
+    <!-- TOP -->
+
+    <div id="home-top">
+
+      <h1 id="home-title">
+        NEON CHAOS DODGE
+      </h1>
+
+      <p id="home-subtitle">
+        Dodge the chaos. Survive the storm.
+      </p>
+
+    </div>
+
+    <div id="home-bottom-left-buttons">
+      <button id="settings-btn" class="home-small-btn" title="Settings">⚙️</button>
+      <button id="home-help-btn" class="home-small-btn" title="Help">❓</button>
+      <button id="suggestion-open-btn" class="home-small-btn suggestion-open-btn" title="Suggest an idea" aria-label="Suggest an idea">💡</button>
+      <button id="home-message-owner-btn" class="home-small-btn" title="Message owner" aria-label="Message owner">💬</button>
+      <button id="update-log-btn" class="home-small-btn update-log-btn" title="Update log" aria-label="Update log">
+        📰
+        <span id="update-log-badge" class="update-log-badge" aria-label="New update">NEW</span>
+      </button>
+    </div>
+
+    <!-- MIDDLE -->
+
+    <div id="home-middle">
+
+      <!-- LEFT CARD — DAILY CHALLENGES -->
+
+      <div class="home-card" id="daily-challenges-card">
+
+        <h3>DAILY CHALLENGES</h3>
+
+        <div id="daily-challenges-list">
+          <!-- Inserted by JS -->
+        </div>
+
+        <button id="daily-claim-btn" class="daily-claim-btn" disabled>
+          Claim +3 Gems
+        </button>
+
+        <button id="daily-streak-open-btn" class="daily-streak-open-btn" type="button">
+          Daily Streak
+        </button>
+
+        <div id="daily-countdown" class="daily-countdown" style="display:none;"></div>
+
+      </div>
+
+      <!-- CENTER CARD -->
+
+      <div class="home-card center-card">
+
+        <div id="home-buttons">
+
+          <button id="fullscreen-btn">
+            ⚡ ENTER FULLSCREEN ⚡
+          </button>
+          
+          <button id="music-toggle-btn" class="music-toggle-btn">
+            <span class="music-toggle-label">MUSIC: OFF</span>
+            <span id="next-track-btn" class="next-track-pill" title="Next track">⏭</span>
+          </button>
+
+          <button id="world-select-btn" type="button" aria-haspopup="dialog" aria-controls="world-select-overlay" aria-label="Change the selected world">
+            <span class="world-select-current">
+              <span id="world-select-icon" class="world-select-icon" aria-hidden="true">🌍</span>
+              <span id="world-select-name">CHOOSE WORLD</span>
+            </span>
+            <span class="world-change-badge" aria-hidden="true">CHANGE?</span>
+          </button>
+
+          <button id="start-game-btn">START GAME</button>
+
+        </div>
+
+      </div>
+
+      <!-- RIGHT CARD -->
+
+      <div class="home-card">
+
+        <h3>
+          YOUR STATS
+        </h3>
+
+        <div id="home-stats">
+
+          <div class="home-stat">
+            Best Score:
+            <span id="home-best-score">0</span>
+          </div>
+
+          <div class="home-stat">
+            Coins:
+            <span id="home-coins">0</span>
+          </div>
+
+          <div class="home-stat">
+            Gems:
+            <span id="home-gems">0</span>
+          </div>
+
+          <div class="home-stat prestige-stat" id="home-prestige-stat">
+            ⭐ Prestige Tokens:
+            <span id="home-prestige-level">0</span>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<button id="leaderboard-btn" class="home-small-btn" type="button" title="Leaderboard" aria-label="Leaderboard">📊</button>
+
+      <div id="achievement-popup">
+        <div id="achievement-popup-title"></div>
+        <div id="achievement-popup-reward"></div>
+        <div id="achievement-popup-hint">Open Achievements to Claim</div>
+      </div>
+
+
+      <div id="skin-context-menu">
+        <div id="remove-skin-option">Remove Skin</div>
+      </div>
+
+
+  <audio id="bg-music" loop>
+    <source src="assets/music/All I Need.mp3" type="audio/mpeg">
+  </audio>
+
+  <div id="daily-streak-overlay" class="reset-overlay daily-streak-overlay" aria-hidden="true">
+    <div class="reset-card info-card daily-streak-card" role="dialog" aria-modal="true" aria-labelledby="daily-streak-title">
+      <div class="daily-streak-header">
+        <div>
+          <p class="daily-streak-kicker">SHOW UP. STACK REWARDS.</p>
+          <h3 id="daily-streak-title">DAILY STREAK</h3>
+        </div>
+        <button id="daily-streak-close-btn" class="daily-streak-close-btn" type="button" aria-label="Close daily streak">✕</button>
+      </div>
+      <p id="daily-streak-subtitle" class="daily-streak-subtitle"></p>
+      <div id="daily-streak-track" class="daily-streak-track"></div>
+      <div class="daily-streak-chest-wrap">
+        <div id="daily-streak-chest" class="daily-streak-chest" aria-hidden="true">🎁</div>
+        <p id="daily-streak-result" class="daily-streak-result" role="status" aria-live="polite"></p>
+      </div>
+      <button id="daily-streak-claim-btn" class="daily-streak-claim-btn" type="button"></button>
+      <p class="daily-streak-note">Miss a calendar day and your streak starts again at Day 1.</p>
+    </div>
+  </div>
+
+  <div id="suggestion-overlay" class="reset-overlay suggestion-overlay" aria-hidden="true">
+    <div class="reset-card info-card suggestion-card" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
+      <div class="suggestion-header">
+        <div>
+          <p class="suggestion-kicker">HELP SHAPE THE CHAOS</p>
+          <h3 id="suggestion-title">SUGGEST AN IDEA</h3>
+        </div>
+        <button id="suggestion-close-btn" class="suggestion-close-btn" type="button" aria-label="Close suggestion form">✕</button>
+      </div>
+      <p class="suggestion-intro">Got an idea to make the game more fun? Send it in!</p>
+      <form id="suggestion-form" class="suggestion-form">
+        <label class="suggestion-field">
+          <span>Category</span>
+          <select id="suggestion-category" name="category" required>
+            <option value="idea">New idea</option>
+            <option value="improvement">Improve something</option>
+            <option value="bug">Report a bug</option>
+            <option value="admin_contact">Contact owner / admin</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label class="suggestion-field">
+          <span>Your message <span id="suggestion-character-count">0 / 600</span></span>
+          <textarea id="suggestion-message" name="message" maxlength="600" rows="5" placeholder="Tell me what you think or send a message to the owner..." required></textarea>
+        </label>
+        <p class="suggestion-privacy">Messages are sent without your display name. A random installation ID is included only to help limit spam. Please don’t include personal or sensitive information.</p>
+        <p id="suggestion-status" class="suggestion-status" role="status" aria-live="polite"></p>
+        <div class="suggestion-actions">
+          <button id="suggestion-submit-btn" class="suggestion-submit-btn" type="submit">Send Message</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- NAME POPUP -->
+  <div id="name-overlay" class="reset-overlay">
+    <div class="reset-card info-card">
+      <h3>ENTER YOUR NAME</h3>
+      <p>Choose a display name for the leaderboard.</p>
+      <div class="name-form">
+        <input id="name-input" class="name-input" type="text" maxlength="16" placeholder="Your name" autocomplete="off">
+        <div id="name-status" class="name-status"></div>
+        <div class="reset-actions">
+          <button id="name-submit-btn" class="ghost-btn" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD OVERLAY -->
+  <div id="leaderboard-overlay" class="reset-overlay">
+    <div class="reset-card info-card leaderboard-card" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title"></div>
+  </div>
+
+  <div id="monthly-reward-overlay" class="reset-overlay" aria-hidden="true">
+    <div class="reset-card monthly-reward-card" role="dialog" aria-modal="true" aria-labelledby="monthly-reward-title" aria-describedby="monthly-reward-message">
+      <p class="monthly-reward-kicker">MONTHLY GEM RACE</p>
+      <h3 id="monthly-reward-title">You made the podium!</h3>
+      <p id="monthly-reward-message"></p>
+      <p id="monthly-reward-prize" class="monthly-reward-prize"></p>
+      <div class="reset-actions monthly-reward-actions">
+        <button id="monthly-reward-later-btn" class="ghost-btn" type="button">Later</button>
+        <button id="monthly-reward-claim-btn" class="ghost-btn" type="button">Claim gems</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shop-overlay" class="reset-overlay" aria-hidden="true">
+    <div class="reset-card info-card shop-card" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="shop-header">
+        <h3 id="shop-title">SHOP</h3>
+        <button id="shop-close-btn" class="ghost-btn shop-close-btn" type="button" aria-label="Close shop">Close</button>
+      </div>
+      <div class="shop-tabs" role="tablist" aria-label="Shop sections">
+        <button class="shop-tab active" type="button" role="tab" aria-selected="true" data-shop-tab="skins">Skins</button>
+        <button class="shop-tab" type="button" role="tab" aria-selected="false" data-shop-tab="trails">Trails</button>
+        <button class="shop-tab" type="button" role="tab" aria-selected="false" data-shop-tab="rolls">Rolls</button>
+      </div>
+      <div class="shop-panels">
+        <section class="shop-panel active" data-shop-panel="skins" role="tabpanel">
+          <p class="shop-panel-hint">Click a skin to buy or equip.</p>
+          <button id="custom-skins-open-btn" class="custom-skins-open-btn" type="button">
+            <span>CREATE CUSTOM SKIN</span>
+            <small>Buy a slot with gems, then make it yours</small>
+          </button>
         <div id="skins">
 
           <div
@@ -495,7 +1036,7 @@
               Void Skin
             </span>
             <span class="skin-status">
-              0.3% Roll Chance
+              3% Roll Chance
             </span>
           </div>
 
@@ -507,7 +1048,7 @@
               Celestial Skin
             </span>
             <span class="skin-status">
-              0.2% Roll Chance
+              2% Roll Chance
             </span>
           </div>
 
@@ -519,18 +1060,19 @@
               Phantom Skin
             </span>
             <span class="skin-status">
-              0.1% Roll Chance
+              1% Roll Chance
             </span>
           </div>
 
         </div>
-
-        <button id="trail-shop-btn" class="trail-shop-btn" type="button">
-          TRAIL SHOP
-        </button>
-
-        <!-- ROLL AREA -->
-
+        </section>
+        <section class="shop-panel" data-shop-panel="trails" role="tabpanel" hidden>
+          <p class="shop-panel-hint">Trails match the colour of your equipped skin.</p>
+          <div id="trail-shop-list" class="trail-shop-list"></div>
+          <p id="trail-shop-status" class="trail-shop-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="shop-panel" data-shop-panel="rolls" role="tabpanel" hidden>
+          <p class="shop-panel-hint">Use coins to roll for ultra rare mythical skins.</p>
         <div id="roll-area">
 
           <button id="roll-btn">
@@ -542,450 +1084,116 @@
             </div>
 
         </div>
-
+        </section>
       </div>
-
     </div>
-
   </div>
 
-  <!-- RESET OVERLAY -->
-
-  <div
-    id="reset-overlay"
-    class="reset-overlay"
-  >
-
-    <div class="reset-card">
-
-      <h3>
-        Reset all progress?
-      </h3>
-
-      <p>
-        This will erase EVERYTHING including your prestige tokens.
-      </p>
-
-      <p class="reset-instruction">
-
-        Type
-        <strong>RESET</strong>
-        below to confirm.
-
-      </p>
-
-      <input
-        id="reset-confirm-input"
-        type="text"
-        placeholder="Type RESET"
-        maxlength="5"
-        autocomplete="off"
-      />
-
-      <div class="reset-actions">
-
-        <button id="cancel-reset-btn" class="ghost-btn">Cancel</button>
-
-        <button id="confirm-reset-btn" class="danger-btn">Confirm reset</button>
-
-      </div>
-
-    </div>
-
-  </div>
-
- <!-- INFO OVERLAY -->
-
-<div id="info-overlay" class="reset-overlay" aria-hidden="true">
-  <div class="reset-card info-card info-landscape" role="dialog" aria-modal="true" aria-labelledby="info-title">
-    <div class="info-guide-header">
-      <div>
-        <p class="info-guide-kicker">QUICK FIELD GUIDE</p>
-        <h3 id="info-title">MORE INFO</h3>
-      </div>
-      <p class="info-guide-intro">Run smarter, earn rewards, and make the most of every unlock.</p>
-    </div>
-
-    <div class="info-sections info-grid">
-      <section class="info-column">
-        <h4><span class="info-section-number">01</span> Run Basics</h4>
-        <ul>
-          <li>Move with the <strong>← / →</strong> arrow keys or <strong>A / D</strong>.</li>
-          <li>Dodge obstacles and collect coins. Your score increases the game speed as you survive.</li>
-          <li>A collision ends the run unless a shield or an active ability protects you.</li>
-        </ul>
-      </section>
-
-      <section class="info-column">
-        <h4><span class="info-section-number">02</span> Power-Ups</h4>
-        <ul>
-          <li><strong>Shield:</strong> stores a charge that absorbs one obstacle hit. Charges stack.</li>
-          <li><strong>Slow Time:</strong> slows hazards and gives you more room to react.</li>
-          <li><strong>×2 / ×3:</strong> multiplies score and coin gains while active.</li>
-          <li>Collect another timed power-up of the same type to extend its effect.</li>
-        </ul>
-      </section>
-
-      <section class="info-column">
-        <h4><span class="info-section-number">03</span> Skins &amp; Abilities</h4>
-        <ul>
-          <li>Buy standard skins with coins. The <strong>15-coin roll</strong> can unlock Void (0.3%), Celestial (0.2%), or Phantom (0.1%).</li>
-          <li>While using an ability skin, press <strong>Space</strong> during a run to activate its power.</li>
-          <li><strong>Gummy:</strong> doubles score for 10 seconds. <strong>Void:</strong> instantly clears visible obstacles without affecting coins or power-ups.</li>
-          <li><strong>Phantom:</strong> passes through obstacles for 10 seconds. <strong>Celestial:</strong> pulls coins toward you for 10 seconds.</li>
-          <li>Abilities have cooldowns. Their timers appear above the game window.</li>
-        </ul>
-      </section>
-
-      <section class="info-column">
-        <h4><span class="info-section-number">04</span> Trails &amp; Style</h4>
-        <ul>
-          <li>Open <strong>Trail Shop</strong> to equip no trail or buy Spark (100 coins), Comet (200), and Orbit (350).</li>
-          <li>Trails follow you while moving, and their colour matches your equipped skin.</li>
-          <li>Choose a theme and adjust music and sound effects, movement sensitivity, graphics quality, reduced effects, or Chaos Mode in Settings.</li>
-        </ul>
-      </section>
-
-      <section class="info-column">
-        <h4><span class="info-section-number">05</span> Goals &amp; Records</h4>
-        <ul>
-          <li>Complete the daily set to claim <strong>3 gems</strong>. Spend 5 gems to revive within 5 seconds of a run ending; each revive in that run costs 5 more gems.</li>
-          <li>Achievements track milestones. Difficult achievements marked <strong>EXTREME</strong> also award gems.</li>
-          <li>Your best score can be submitted to the global leaderboard. The top three monthly scores earn 100, 55, and 30 gems.</li>
-          <li>Check the Update Log for recent additions and changes.</li>
-        </ul>
-      </section>
-
-      <section class="info-column">
-        <h4><span class="info-section-number">06</span> Prestige &amp; Chaos</h4>
-        <ul>
-          <li><strong>Chaos Mode</strong> makes hazards faster and more frequent, while increasing score gain.</li>
-          <li><strong>Prestige</strong> resets progress when its requirements are met and awards tokens for permanent shop boosts.</li>
-          <li><strong>Hard Reset</strong> erases all progress, including prestige tokens.</li>
-        </ul>
-      </section>
-    </div>
-
-    <div class="reset-actions info-guide-actions">
-      <button id="close-info-btn" class="ghost-btn" type="button">Close</button>
-    </div>
-  </div>
-</div>
-
-<!-- CREDITS AND INFO OVERLAY (SEPARATE) -->
-<div
-  id="dev-overlay"
-  class="reset-overlay"
->
-  <div class="reset-card info-card developer-credits">
-
-    <h3>
-      CREDITS AND INFO
-    </h3>
-
-    <div class="info-sections">
-
-      <div class="info-block">
-        <h4>Game Credits & Info</h4>
-        <p><strong>Game by:</strong> Rishaan Chetty</p>
-        <p><strong>Engine:</strong> HTML / CSS / JavaScript</p>
-        <p><strong>Started:</strong> January 16 2026</p>
-        <p><strong>Finished:</strong> Always Updating!</p>
-        <p><strong>Total dev time:</strong> ~270 hours</p>
-        <p><strong>Code written:</strong> 11,278 lines across HTML, CSS, and JavaScript</p>
-        <p><strong>Bugs fixed:</strong> ~278</p>
-        <p><strong>Bugs caused by fixing other bugs:</strong> ~343</p>
-        <p><strong>Hours lost to one dumb semicolon:</strong> 10 hours</p>
-        <p><strong>Times the game broke at 10 PM:</strong> 5</p>
-      </div>
-
-    </div>
-
-    <div class="reset-actions">
-
-      <button
-        id="close-dev-btn"
-        class="ghost-btn"
-      >
-        Close
-      </button>
-
-    </div>
-
-  </div>
-
-</div>
-
-<!-- ACHIEVEMENTS OVERLAY -->
-
-<div id="achievements-overlay">
-
-  <div id="achievements-panel">
-
-    <div class="achievements-header">
-
-      <h2>ACHIEVEMENTS</h2>
-
-      <button id="close-achievements-btn">✕</button>
-
-    </div>
-
-    <div id="achievement-progress-wrapper">
-
-      <div id="achievement-progress-bar">
-        <div id="achievement-progress-fill"></div>
-      </div>
-
-      <div id="achievement-progress-text">
-        0% Complete
-      </div>
-    </div>
-
-    <div id="achievements-list">
-
-      <!-- ACHIEVEMENTS INSERTED BY JS -->
-
-    </div>
-
-  </div>
-
-</div>
-
-<!-- HOME SCREEN -->
-
-<div id="home-screen">
-
-  <div id="home-content">
-
-    <!-- TOP -->
-
-    <div id="home-top">
-
-      <h1 id="home-title">
-        NEON CHAOS DODGE
-      </h1>
-
-      <p id="home-subtitle">
-        Dodge the chaos. Survive the storm.
-      </p>
-
-    </div>
-
-    <div id="home-bottom-left-buttons">
-      <button id="settings-btn" class="home-small-btn" title="Settings">⚙️</button>
-      <button id="home-help-btn" class="home-small-btn" title="Help">❓</button>
-      <button id="suggestion-open-btn" class="home-small-btn suggestion-open-btn" title="Suggest an idea" aria-label="Suggest an idea">💡</button>
-      <button id="update-log-btn" class="home-small-btn update-log-btn" title="Update log" aria-label="Update log">
-        📰
-        <span id="update-log-badge" class="update-log-badge" aria-label="New update">NEW</span>
-      </button>
-    </div>
-
-    <!-- MIDDLE -->
-
-    <div id="home-middle">
-
-      <!-- LEFT CARD — DAILY CHALLENGES -->
-
-      <div class="home-card" id="daily-challenges-card">
-
-        <h3>DAILY CHALLENGES</h3>
-
-        <div id="daily-challenges-list">
-          <!-- Inserted by JS -->
-        </div>
-
-        <button id="daily-claim-btn" class="daily-claim-btn" disabled>
-          Claim +3 Gems
-        </button>
-
-        <button id="daily-streak-open-btn" class="daily-streak-open-btn" type="button">
-          Daily Streak
-        </button>
-
-        <div id="daily-countdown" class="daily-countdown" style="display:none;"></div>
-
-      </div>
-
-      <!-- CENTER CARD -->
-
-      <div class="home-card center-card">
-
-        <div id="home-buttons">
-
-          <button id="fullscreen-btn">
-            ⚡ ENTER FULLSCREEN ⚡
-          </button>
-          
-          <button id="music-toggle-btn" class="music-toggle-btn">
-            <span class="music-toggle-label">MUSIC: OFF</span>
-            <span id="next-track-btn" class="next-track-pill" title="Next track">⏭</span>
-          </button>
-
-          <button id="theme-btn">Themes</button>
-
-          <button id="start-game-btn">START GAME</button>
-
-        </div>
-
-      </div>
-
-      <!-- RIGHT CARD -->
-
-      <div class="home-card">
-
-        <h3>
-          YOUR STATS
-        </h3>
-
-        <div id="home-stats">
-
-          <div class="home-stat">
-            Best Score:
-            <span id="home-best-score">0</span>
-          </div>
-
-          <div class="home-stat">
-            Coins:
-            <span id="home-coins">0</span>
-          </div>
-
-          <div class="home-stat">
-            Gems:
-            <span id="home-gems">0</span>
-          </div>
-
-          <div class="home-stat prestige-stat" id="home-prestige-stat">
-            ⭐ Prestige Tokens:
-            <span id="home-prestige-level">0</span>
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-<button id="leaderboard-btn" class="home-small-btn" type="button" title="Leaderboard" aria-label="Leaderboard">📊</button>
-
-      <div id="achievement-popup">
-        <div id="achievement-popup-title"></div>
-        <div id="achievement-popup-reward"></div>
-        <div id="achievement-popup-hint">Open Achievements to Claim</div>
-      </div>
-
-
-      <div id="skin-context-menu">
-        <div id="remove-skin-option">Remove Skin</div>
-      </div>
-
-
-  <audio id="bg-music" loop>
-    <source src="assets/music/All I Need.mp3" type="audio/mpeg">
-  </audio>
-
-  <div id="daily-streak-overlay" class="reset-overlay daily-streak-overlay" aria-hidden="true">
-    <div class="reset-card info-card daily-streak-card" role="dialog" aria-modal="true" aria-labelledby="daily-streak-title">
-      <div class="daily-streak-header">
+  <div id="custom-skins-overlay" class="reset-overlay custom-skins-overlay" aria-hidden="true">
+    <div class="reset-card info-card custom-skins-card" role="dialog" aria-modal="true" aria-labelledby="custom-skins-title" aria-describedby="custom-skins-description">
+      <div class="custom-skins-header">
         <div>
-          <p class="daily-streak-kicker">SHOW UP. STACK REWARDS.</p>
-          <h3 id="daily-streak-title">DAILY STREAK</h3>
+          <h3 id="custom-skins-title">CUSTOM SKINS</h3>
+          <p id="custom-skins-description">Buy up to five slots with gems. Your first slot is discounted.</p>
         </div>
-        <button id="daily-streak-close-btn" class="daily-streak-close-btn" type="button" aria-label="Close daily streak">✕</button>
+        <div class="custom-skins-header-actions">
+          <span id="custom-skins-gem-balance" class="custom-skins-gem-balance">💎 0</span>
+          <button id="custom-skins-close-btn" class="ghost-btn" type="button">Back to Shop</button>
+        </div>
       </div>
-      <p id="daily-streak-subtitle" class="daily-streak-subtitle"></p>
-      <div id="daily-streak-track" class="daily-streak-track"></div>
-      <div class="daily-streak-chest-wrap">
-        <div id="daily-streak-chest" class="daily-streak-chest" aria-hidden="true">🎁</div>
-        <p id="daily-streak-result" class="daily-streak-result" role="status" aria-live="polite"></p>
-      </div>
-      <button id="daily-streak-claim-btn" class="daily-streak-claim-btn" type="button"></button>
-      <p class="daily-streak-note">Miss a calendar day and your streak starts again at Day 1.</p>
+      <div id="custom-skin-slots" class="custom-skin-slots"></div>
+      <p id="custom-skin-slots-status" class="custom-skin-status" role="status" aria-live="polite"></p>
     </div>
   </div>
 
-  <div id="suggestion-overlay" class="reset-overlay suggestion-overlay" aria-hidden="true">
-    <div class="reset-card info-card suggestion-card" role="dialog" aria-modal="true" aria-labelledby="suggestion-title">
-      <div class="suggestion-header">
+  <div id="custom-skin-editor-overlay" class="reset-overlay custom-skin-editor-overlay" aria-hidden="true">
+    <div class="reset-card info-card custom-skin-editor-card" role="dialog" aria-modal="true" aria-labelledby="custom-skin-editor-title" aria-describedby="custom-skin-editor-description">
+      <div class="custom-skin-editor-header">
         <div>
-          <p class="suggestion-kicker">HELP SHAPE THE CHAOS</p>
-          <h3 id="suggestion-title">SUGGEST AN IDEA</h3>
+          <h3 id="custom-skin-editor-title">CUSTOMIZE SKIN</h3>
+          <p id="custom-skin-editor-description">Changes are saved to this slot. Accessories must be bought with coins.</p>
         </div>
-        <button id="suggestion-close-btn" class="suggestion-close-btn" type="button" aria-label="Close suggestion form">✕</button>
+        <button id="custom-skin-editor-back-btn" class="ghost-btn" type="button">Back to Slots</button>
       </div>
-      <p class="suggestion-intro">Got an idea to make the game more fun? Send it in!</p>
-      <form id="suggestion-form" class="suggestion-form">
-        <label class="suggestion-field">
-          <span>Category</span>
-          <select id="suggestion-category" name="category" required>
-            <option value="idea">New idea</option>
-            <option value="improvement">Improve something</option>
-            <option value="bug">Report a bug</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-        <label class="suggestion-field">
-          <span>Your suggestion <span id="suggestion-character-count">0 / 600</span></span>
-          <textarea id="suggestion-message" name="message" maxlength="600" rows="5" placeholder="Tell me what you think..." required></textarea>
-        </label>
-        <p class="suggestion-privacy">Suggestions are sent without your display name. A random installation ID is included only to help limit spam. Please don’t include personal or sensitive information.</p>
-        <p id="suggestion-status" class="suggestion-status" role="status" aria-live="polite"></p>
-        <div class="suggestion-actions">
-          <button id="suggestion-submit-btn" class="suggestion-submit-btn" type="submit">Send Suggestion</button>
+      <div class="custom-skin-editor-layout">
+        <section class="custom-skin-preview-panel" aria-label="Custom skin preview">
+          <div id="custom-skin-preview" class="custom-skin-avatar">
+            <div id="custom-skin-preview-layer" class="custom-skin-layer" aria-hidden="true"></div>
+          </div>
+          <strong id="custom-skin-preview-name">Custom Skin</strong>
+          <p id="custom-skin-editor-status" class="custom-skin-status" role="status" aria-live="polite"></p>
+        </section>
+        <div class="custom-skin-controls">
+          <div class="custom-skin-color-controls">
+            <label>
+              Main color
+              <input id="custom-skin-primary" type="color" value="#00eaff">
+            </label>
+            <label>
+              Accent color
+              <input id="custom-skin-accent" type="color" value="#8b5cff">
+            </label>
+            <label>
+              Glow / outline
+              <input id="custom-skin-glow" type="color" value="#00eaff">
+            </label>
+          </div>
+          <div class="custom-skin-select-controls">
+            <label>
+              Face / emblem
+              <select id="custom-skin-emblem">
+                <option value="none">None</option>
+                <option value="star">Star</option>
+                <option value="bolt">Bolt</option>
+                <option value="heart">Heart</option>
+                <option value="diamond">Diamond</option>
+              </select>
+            </label>
+          </div>
+          <section class="custom-accessories-panel" aria-labelledby="custom-accessories-title">
+            <div class="custom-accessories-heading">
+              <h4 id="custom-accessories-title">ACCESSORIES</h4>
+              <span>BUY WITH COINS · REUSABLE · ONE PER CATEGORY</span>
+              <strong id="custom-skin-coin-balance" class="custom-skin-coin-balance">🪙 0</strong>
+            </div>
+            <div id="custom-accessory-list" class="custom-accessory-list"></div>
+          </section>
         </div>
-      </form>
+      </div>
+      <div class="custom-skin-editor-actions">
+        <button id="custom-skin-save-btn" class="ghost-btn" type="button">Save Skin</button>
+        <button id="custom-skin-save-equip-btn" class="ghost-btn" type="button">Save &amp; Equip</button>
+      </div>
     </div>
   </div>
 
-  <!-- NAME POPUP -->
-  <div id="name-overlay" class="reset-overlay">
-    <div class="reset-card info-card">
-      <h3>ENTER YOUR NAME</h3>
-      <p>Choose a display name for the leaderboard.</p>
-      <div class="name-form">
-        <input id="name-input" class="name-input" type="text" maxlength="16" placeholder="Your name" autocomplete="off">
-        <div id="name-status" class="name-status"></div>
-        <div class="reset-actions">
-          <button id="name-submit-btn" class="ghost-btn" type="button">Save</button>
+  <div id="dev-shortcuts-overlay" class="reset-overlay dev-warning-overlay" aria-hidden="true">
+    <div class="reset-card info-card dev-shortcuts-card dev-warning-card" role="dialog" aria-modal="true" aria-labelledby="dev-shortcuts-title" aria-describedby="dev-shortcuts-warning-text">
+      <div class="dev-shortcuts-header">
+        <div>
+          <p class="dev-shortcuts-kicker">UNAUTHORIZED ACCESS WARNING</p>
+          <h3 id="dev-shortcuts-title">RESTRICTED DEVELOPER CONTROLS</h3>
         </div>
+        <button id="dev-shortcuts-close-btn" class="dev-shortcuts-close-btn" type="button" aria-label="Close developer shortcuts">✕</button>
+      </div>
+      <p id="dev-shortcuts-warning-text" class="dev-shortcuts-warning-text">
+        This area is intended for authorized testing only. If you reached this by accident, disable Developer Mode immediately and do not use these controls.
+      </p>
+      <p class="dev-shortcuts-intro">Authorized testing shortcuts:</p>
+      <ul class="dev-shortcuts-list">
+        <li><kbd>Alt</kbd> + <kbd>1</kbd> — Max stats boost</li>
+        <li><kbd>Alt</kbd> + <kbd>2</kbd> — +500 coins</li>
+        <li><kbd>Alt</kbd> + <kbd>3</kbd> — +100,000 score</li>
+        <li><kbd>Alt</kbd> + <kbd>4</kbd> — Unlock all skins</li>
+        <li><kbd>X</kbd> <kbd>X</kbd> (press twice quickly) — Open Dev Console</li>
+      </ul>
+      <p class="dev-shortcuts-note">You should be provided with a document listing all console commands. If not, use the button below to message the owner in-game.</p>
+      <div class="reset-actions dev-shortcuts-actions">
+        <button id="dev-shortcuts-contact-btn" class="ghost-btn dev-warning-contact-btn" type="button">Message Owner</button>
+        <button id="dev-shortcuts-ok-btn" class="ghost-btn dev-warning-ack-btn" type="button">I Understand</button>
       </div>
     </div>
   </div>
-
-  <!-- LEADERBOARD OVERLAY -->
-  <div id="leaderboard-overlay" class="reset-overlay">
-    <div class="reset-card info-card leaderboard-card" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title"></div>
-  </div>
-
-  <div id="monthly-reward-overlay" class="reset-overlay" aria-hidden="true">
-    <div class="reset-card monthly-reward-card" role="dialog" aria-modal="true" aria-labelledby="monthly-reward-title" aria-describedby="monthly-reward-message">
-      <p class="monthly-reward-kicker">MONTHLY GEM RACE</p>
-      <h3 id="monthly-reward-title">You made the podium!</h3>
-      <p id="monthly-reward-message"></p>
-      <p id="monthly-reward-prize" class="monthly-reward-prize"></p>
-      <div class="reset-actions monthly-reward-actions">
-        <button id="monthly-reward-later-btn" class="ghost-btn" type="button">Later</button>
-        <button id="monthly-reward-claim-btn" class="ghost-btn" type="button">Claim gems</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="trail-shop-overlay" class="reset-overlay" aria-hidden="true">
-    <div class="reset-card info-card trail-shop-card" role="dialog" aria-modal="true" aria-labelledby="trail-shop-title">
-      <h3 id="trail-shop-title">TRAIL SHOP</h3>
-      <p>Trails match the colour of your equipped skin.</p>
-      <div id="trail-shop-list" class="trail-shop-list"></div>
-      <p id="trail-shop-status" class="trail-shop-status" role="status" aria-live="polite"></p>
-      <div class="reset-actions">
-        <button id="trail-shop-close-btn" class="ghost-btn" type="button">Close</button>
-      </div>
-    </div>
-  </div>
-
   <div id="update-log-overlay" class="reset-overlay" aria-hidden="true">
     <div class="reset-card info-card update-log-card" role="dialog" aria-modal="true" aria-labelledby="update-log-title">
       <div class="update-log-header">
@@ -1048,6 +1256,32 @@
         </div>
 
         <div class="info-block">
+          <p><strong>High Contrast</strong></p>
+          <label class="toggle-row">
+            <span>Use high-contrast colours</span>
+            <input id="high-contrast" type="checkbox">
+          </label>
+          <p class="setting-description">
+            Uses brighter text, clearer borders, and stronger focus outlines.
+          </p>
+        </div>
+
+        <div class="info-block">
+          <h4>Keyboard Controls</h4>
+          <p class="setting-description">
+            Select an action, then press an unused key. Arrow keys also move left and right unless assigned to another action.
+          </p>
+          <div class="control-bindings" role="group" aria-label="Custom keyboard controls">
+            <div class="control-binding-row"><span>Move left</span><button type="button" class="control-binding-btn" data-control-binding="left"></button></div>
+            <div class="control-binding-row"><span>Move right</span><button type="button" class="control-binding-btn" data-control-binding="right"></button></div>
+            <div class="control-binding-row"><span>Fire at boss</span><button type="button" class="control-binding-btn" data-control-binding="fire"></button></div>
+            <div class="control-binding-row"><span>Use ability</span><button type="button" class="control-binding-btn" data-control-binding="ability"></button></div>
+          </div>
+          <p id="control-binding-status" class="setting-description" role="status" aria-live="polite"></p>
+          <button id="reset-control-bindings-btn" class="ghost-btn" type="button">Reset keyboard controls</button>
+        </div>
+
+        <div class="info-block">
           <p><strong>Game Sensitivity</strong></p>
           <label class="setting-control">
             <span class="setting-control-label">Movement speed</span>
@@ -1090,50 +1324,15 @@
     </div>
   </div>
 
-  <!-- THEME MENU OVERLAY -->
-  <div id="theme-menu" class="reset-overlay">
-    <div class="reset-card info-card theme-card">
-
-      <h3>🎨 THEMES</h3>
-
-      <div class="theme-grid">
-
-        <button class="theme-option theme-opt-neonBlue" data-theme="neonBlue">
-          <span class="theme-swatch" style="background:linear-gradient(135deg,#00ffff,#0044ff)"></span>
-          <span class="theme-label">Neon Blue</span>
-        </button>
-
-        <button class="theme-option theme-opt-neonPurple" data-theme="neonPurple">
-          <span class="theme-swatch" style="background:linear-gradient(135deg,#b400ff,#6600cc)"></span>
-          <span class="theme-label">Neon Purple</span>
-        </button>
-
-        <button class="theme-option theme-opt-neonRed" data-theme="neonRed">
-          <span class="theme-swatch" style="background:linear-gradient(135deg,#ff0033,#ff6600)"></span>
-          <span class="theme-label">Neon Red</span>
-        </button>
-
-        <button class="theme-option theme-opt-neonGreen" data-theme="neonGreen">
-          <span class="theme-swatch" style="background:linear-gradient(135deg,#00ff66,#00aa44)"></span>
-          <span class="theme-label">Neon Green</span>
-        </button>
-
-        <button class="theme-option theme-opt-neonGold" data-theme="neonGold">
-          <span class="theme-swatch" style="background:linear-gradient(135deg,#ffdd00,#ff8800)"></span>
-          <span class="theme-label">Neon Gold</span>
-        </button>
-
-        <button class="theme-option theme-opt-neonCyber" data-theme="neonCyber">
-          <span class="theme-swatch" style="background:linear-gradient(135deg,#0000ff,#00ffff,#ff00ff)"></span>
-          <span class="theme-label">Cyber</span>
-        </button>
-
+  <div id="world-select-overlay" class="reset-overlay" aria-hidden="true">
+    <div class="reset-card info-card world-map-card" role="dialog" aria-modal="true" aria-labelledby="world-map-title">
+      <p class="world-map-kicker">CHOOSE YOUR ROUTE</p>
+      <h3 id="world-map-title">WORLD MAP</h3>
+      <p class="world-map-intro">Defeat each world's guardian at 500 points to unlock the next. Unlocked worlds can be replayed.</p>
+      <div id="world-map-list" class="world-map-list"></div>
+      <div class="reset-actions">
+        <button id="close-world-select-btn" class="ghost-btn" type="button">Close</button>
       </div>
-
-      <div class="reset-actions" style="margin-top:20px">
-        <button id="close-theme-menu" class="ghost-btn">Close</button>
-      </div>
-
     </div>
   </div>
 
@@ -1240,7 +1439,7 @@
           <span id="boost-slowDuration">+0s</span>
         </div>
         <div class="prestige-shop-summary-row">
-          <span>x2 Multiplier Duration</span>
+           <span>x2 Multiplier Duration</span>
           <span id="boost-multiplierDuration">+0s</span>
         </div>
         <div class="prestige-shop-summary-row">
@@ -1263,6 +1462,14 @@
       <h3 id="moderation-title" tabindex="-1">WARNING NOTICE</h3>
       <p id="moderation-subtitle" hidden></p>
       <p id="moderation-message"></p>
+      <div id="moderation-reply-wrap" class="moderation-reply-wrap" hidden>
+        <label for="moderation-reply-input" class="moderation-reply-label">Your reply</label>
+        <textarea id="moderation-reply-input" class="moderation-reply-input" rows="4" maxlength="1000" placeholder="Type your reply to the admin..."></textarea>
+        <div class="moderation-reply-actions">
+          <button id="moderation-reply-send-btn" class="action-btn" type="button">Send reply</button>
+          <span id="moderation-reply-status" class="moderation-reply-status" aria-live="polite"></span>
+        </div>
+      </div>
       <p id="moderation-appeal-footer" class="moderation-appeal-footer" hidden>
         Think this decision was a mistake?
         <a id="moderation-appeal-link" href="#" target="_blank" rel="noopener noreferrer">Submit an appeal</a>
@@ -1276,6 +1483,7 @@
   <script>
     window.MODERATION_APPEAL_URL = "https://forms.gle/VsxeWeF92KAHzExU7";
   </script>
+  <script src="profanity-list.js"></script>
   <script src="leaderboard.js"></script>
   <script src="suggestions.js"></script>
   <script src="updates.js"></script>
